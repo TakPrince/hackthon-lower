@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================
+   BriefReady — Design tokens
+   ========================================== */
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+  --muted: #f3f4f6;
+  --muted-foreground: #6b7280;
+  --border: #e5e7eb;
+  --input: #f3f4f6;
+  --card: #ffffff;
+  --card-foreground: #171717;
+  --primary: #1e40af;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f6;
+  --secondary-foreground: #171717;
+  --accent: #eff6ff;
+  --accent-foreground: #1e3a8a;
+  --ring: #1e40af;
+  --confirmed: #047857;
+  --confirmed-bg: #ecfdf5;
+  --unclear: #b45309;
+  --unclear-bg: #fffbeb;
+  --missing: #4b5563;
+  --missing-bg: #f3f4f6;
+  --danger: #b91c1c;
+  --danger-bg: #fef2f2;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+  --muted: #1f2937;
+  --muted-foreground: #9ca3af;
+  --border: #303030;
+  --input: #1f2937;
+  --card: #121212;
+  --card-foreground: #ededed;
+  --primary: #60a5fa;
+  --primary-foreground: #0a0a0a;
+  --secondary: #1f2937;
+  --secondary-foreground: #ededed;
+  --accent: #172554;
+  --accent-foreground: #dbeafe;
+  --ring: #60a5fa;
+  --confirmed: #34d399;
+  --confirmed-bg: #052e23;
+  --unclear: #fbbf24;
+  --unclear-bg: #3a2a05;
+  --missing: #9ca3af;
+  --missing-bg: #1f2937;
+  --danger: #fca5a5;
+  --danger-bg: #3b0d0d;
+}
+
+@theme inline {
+  --font-sans: "BriefReady Sans", system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-confirmed: var(--confirmed);
+  --color-confirmed-bg: var(--confirmed-bg);
+  --color-unclear: var(--unclear);
+  --color-unclear-bg: var(--unclear-bg);
+  --color-missing: var(--missing);
+  --color-missing-bg: var(--missing-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+}
+
+@font-face {
+  font-family: "BriefReady Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: local("Inter"), local("Georgia"), system-ui, -apple-system,
+    BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    line-height: 1.6;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

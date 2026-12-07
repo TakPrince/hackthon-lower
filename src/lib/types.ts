@@ -1,0 +1,92 @@
+export type Classification = "Confirmed" | "Unclear" | "Missing";
+
+export type Priority = "high" | "medium" | "low";
+
+export type ChecklistStatus = "complete" | "needs_confirmation" | "missing";
+
+export type AnalysisStatus = "success" | "insufficient_information";
+
+export interface Evidence {
+  quote: string;
+  start: number;
+  end: number;
+}
+
+export interface Requirement {
+  id: string;
+  kind: string;
+  classification: Classification;
+  title: string;
+  description: string;
+  evidence: Evidence[];
+  clarificationNeeded: string | null;
+  impactAreas: string[];
+}
+
+export interface Ambiguity {
+  id: string;
+  term: string;
+  evidence: Evidence;
+  explanation: string;
+  clarificationNeeded: string;
+}
+
+export interface Brief {
+  title: string;
+  projectOverview: string;
+  objectives: string;
+  confirmedDeliverables: string;
+  confirmedRequirements: string;
+  technicalConstraints: string;
+  timelineAndResponsibilities: string;
+  scopeOfWork: string;
+  unresolvedRequirements: string;
+}
+
+export interface ChecklistItem {
+  id: string;
+  title: string;
+  description: string;
+  status: ChecklistStatus;
+  classification: Classification;
+  evidence: Evidence[];
+}
+
+export interface Question {
+  id: string;
+  question: string;
+  priority: Priority;
+  rationale: string;
+  impactAreas: string[];
+  relatedRequirementIds: string[];
+  evidence: Evidence[];
+}
+
+export interface AnalysisResult {
+  status: AnalysisStatus;
+  originalRequest: string;
+  requirements: Requirement[];
+  ambiguities: Ambiguity[];
+  brief: Brief;
+  checklist: ChecklistItem[];
+  questions: Question[];
+}
+
+export interface SavedProject {
+  id: string;
+  createdAt: string;
+  originalRequest: string;
+  status: AnalysisStatus;
+  title: string;
+  result: AnalysisResult;
+}
+
+export interface ApiError {
+  code: string;
+  message: string;
+  retryable: boolean;
+}
+
+export type ApiResponse =
+  | { ok: true; result: AnalysisResult }
+  | { ok: false; error: ApiError };
