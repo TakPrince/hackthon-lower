@@ -6,12 +6,12 @@
 
 | | |
 | --- | --- |
-| Working app | `TODO: Vercel URL` |
+| Working app | https://hackthon-lower.vercel.app/ |
 | Source code | https://github.com/TakPrince/hackthon-lower |
 | Round 1 deck | `ppt.pdf` (repository root, not published) |
 
-Both links must open in a private window with no sign-in. The repository must be
-public before the link is submitted.
+Both links open with no sign-in (checked 8 December 2026), and the repository is
+public.
 
 ## What it does
 
@@ -132,27 +132,33 @@ reported in Round 2".
 - **10 sample requests: delivered.** The corpus is executable and asserted on
   every test run (`docs/round2-corpus.md`). It found a real recall gap, which
   was fixed before submission.
-- **5 interviews: reduced to peer walkthroughs.** The build window did not
-  allow recruiting and scheduling five freelancers. Instead, the deployed link
-  was walked through with peers, and their feedback shaped the editable draft,
-  the checklist, and the copy/export flow. This is disclosed as a scope change
-  rather than reported as interviews.
+- **5 interviews: not run.** The build window did not allow recruiting and
+  scheduling five freelancers. No interview results are claimed; this is
+  disclosed as a scope change.
 
-| Walkthrough | Who | Date | What changed |
-| --- | --- | --- | --- |
-| 1 | `TODO` | `TODO` | `TODO` |
-| 2 | `TODO` | `TODO` | `TODO` |
-| 3 | `TODO` | `TODO` | `TODO` |
+## Disclosures
 
-If the walkthroughs are not completed before the deadline, delete this table and
-state plainly in the deck that the interviews were not run.
+- **No AI model in the shipped product.** The analysis engine is deterministic
+  and rule-based; no request text is sent to a third-party AI service. This is
+  change #1 from the Round 1 plan and is explained in
+  `docs/adr/001-deterministic-analyzer.md`.
+- **Scaffold.** The Next.js app was started from the standard
+  `create-next-app` template and uses the framework's documented libraries. The
+  analyzer, editing model, storage layer, interface, and tests were written
+  during the event; no pre-existing product code was reused.
+- **AI coding assistants** (OpenCode) were used for implementation, refactoring,
+  and review. Their output was verified with the project's tests, type check,
+  lint, and browser checks.
+- **Event window.** All product work was done inside the Round 2 window
+  (7–10 December 2026).
 
 ## Before submitting
 
-- [ ] Deploy to Vercel and replace the `TODO` app URL.
-- [ ] Make the GitHub repository public.
-- [ ] Open both links in a private window with no session.
+- [x] Deploy to Vercel and use the live app URL.
+- [x] Make the GitHub repository public.
+- [x] Open both links with no session.
 - [ ] Paste → analyze → edit → copy on the deployed URL.
-- [ ] Fill in or remove the walkthrough table.
 - [ ] Update the PDF deck (not covered here).
-- [ ] One submission, by the team lead.
+- [ ] Commit and push this document.
+- [ ] Each participant files their own entry, with their role and the part they
+      built. The event rules do not accept one submission per team.
