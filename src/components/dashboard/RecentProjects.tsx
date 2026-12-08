@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Clock, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { deleteProject, listProjects } from "@/lib/storage";
+import {
+  PROJECTS_CHANGED_EVENT,
+  deleteProject,
+  listProjects,
+} from "@/lib/storage";
 import { useHydrated } from "@/lib/use-hydrated";
 import { formatDate, truncate } from "@/lib/utils";
 
@@ -31,6 +35,20 @@ export function RecentProjects() {
 
 function ProjectsList() {
   const [projects, setProjects] = useState(() => listProjects());
+
+  // The dashboard stays mounted across client-side navigation, so it has to
+  // react to saves made on the analysis screen.
+  useEffect(() => {
+    const refresh = () => setProjects(listProjects());
+    // The preserved instance keeps its old state when navigation restores it.
+    refresh();
+    window.addEventListener(PROJECTS_CHANGED_EVENT, refresh);
+    window.addEventListener("storage", refresh);
+    return () => {
+      window.removeEventListener(PROJECTS_CHANGED_EVENT, refresh);
+      window.removeEventListener("storage", refresh);
+    };
+  }, []);
 
   const handleDelete = (id: string) => {
     deleteProject(id);

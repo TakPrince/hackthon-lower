@@ -14,9 +14,15 @@ const REQUEST = "Build a modern website quickly.";
 
 /** Runs `fn` with a localStorage that throws, as in private mode or when full. */
 function withThrowingStorage(run: () => void) {
-  const scope = globalThis as unknown as { window?: { localStorage: Storage } };
+  type StubWindow = {
+    localStorage: Storage;
+    dispatchEvent: (event: Event) => boolean;
+  };
+
+  const scope = globalThis as unknown as { window?: StubWindow };
 
   scope.window = {
+    dispatchEvent: () => true,
     localStorage: {
       getItem() {
         throw new Error("access denied");

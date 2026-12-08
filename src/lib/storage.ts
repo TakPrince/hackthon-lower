@@ -14,6 +14,14 @@ const LEGACY_STORAGE_KEY = "briefready_projects_v1";
 const LAST_REQUEST_KEY = "briefready_last_request";
 const MAX_PROJECTS = 20;
 
+/** Lets an already-mounted dashboard refresh after a save on another screen. */
+export const PROJECTS_CHANGED_EVENT = "briefready:projects-changed";
+
+function notifyProjectsChanged(): void {
+  if (!isBrowser()) return;
+  window.dispatchEvent(new Event(PROJECTS_CHANGED_EVENT));
+}
+
 const BRIEF_KEYS: Array<keyof Brief> = [
   "title",
   "projectOverview",
@@ -255,6 +263,7 @@ export function saveProject(result: AnalysisResult): SavedProject {
 
   writeProjects([project, ...projects.filter((item) => item.id !== project.id)]);
   writeStored(LAST_REQUEST_KEY, result.originalRequest);
+  notifyProjectsChanged();
 
   return project;
 }
@@ -275,8 +284,10 @@ export function updateProjectDraft(id: string, draft: BriefDraft): void {
   const next = [...projects];
   next[index] = updated;
   writeProjects(next);
+  notifyProjectsChanged();
 }
 
 export function deleteProject(id: string): void {
   writeProjects(listProjects().filter((project) => project.id !== id));
+  notifyProjectsChanged();
 }
