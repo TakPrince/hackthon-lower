@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Round 1 proposal deck: contains teammates' personal phone numbers, so it is
+# submitted to the organizers rather than published in the public repo.
+/ppt.pdf
+
+

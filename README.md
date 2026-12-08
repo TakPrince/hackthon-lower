@@ -18,11 +18,21 @@ Tailwind CSS 4, and TypeScript.
   _clean_, _better_, and _scalable_ with a concrete clarification question.
 - **Structured brief** — overview, objectives, deliverables, requirements,
   technical constraints, timeline, scope, and unresolved items.
-- **Readiness checklist** — shows how much of the brief is actually ready.
-- **Prioritized clarifying questions** — ask the blocking questions first.
-- **Recent projects** — analyses are saved in `localStorage`, deduplicated by
-  request text, and can be reopened or deleted from the dashboard.
-- **Markdown export** — copy the brief or download it as a `.md` file.
+- **Editable brief** — edit the title, every brief field, requirement wording and
+  classification, and question text. Evidence quotes stay read-only, so
+  traceability survives editing.
+- **Editing confirms** — a field that no longer reads "To be confirmed" flips to
+  Confirmed, and the readiness score moves with your edits.
+- **Deliverables checklist** — seeded from confirmed deliverables; check items
+  off, add your own, remove what does not apply.
+- **Edit-aware copy and export** — **Copy brief** and **Download .md** emit the
+  edited draft, including the checklist and answered questions.
+- **Reset to generated** — the analyzer output is never mutated, so you can
+  always return to the original brief.
+- **Recent projects** — generated result and your draft are saved in
+  `localStorage` (v2, migrating v1 history), deduplicated by request text.
+- **Readiness score** — one number combining confirmed fields, confirmed
+  requirements, and answered questions.
 - **Responsive and accessible** — mobile navigation, labelled inputs, live
   regions, keyboard focus styles, and reduced-motion support.
 
@@ -77,6 +87,37 @@ provider call that returns the same `AnalysisResult` shape from
 | “Create an e-commerce website with product search, user login and payment integration. The design should be simple.” | Features confirmed; payment provider missing; “simple” flagged |
 | “Make it better.” | Insufficient information with five discovery questions |
 
+## The review flow (what the demo shows)
+
+1. **Paste** the client's exact wording — or click one of the sample requests.
+2. **Analyze** — requirements, ambiguities, missing decisions, brief, checklist,
+   and questions are generated.
+3. **Edit brief** — fill a "To be confirmed" field with the real answer. The field
+   flips to Confirmed and the readiness score rises.
+4. **Review** — check off deliverables, mark questions answered, adjust a
+   requirement's classification.
+5. **Copy brief** — the clipboard now holds the reviewed document, not the raw
+   output. **Reset to generated** restores the original at any time.
+
+## Documentation
+
+- `docs/round2-acceptance.md` — the acceptance checklist with verification
+  evidence.
+- `docs/adr/` — decisions behind the analyzer, storage, and the editable draft.
+- `docs/screenshots/` — captured from the running app.
+
+## How the editing model works
+
+`runAnalysis` produces an immutable `AnalysisResult`. The user edits a
+`BriefDraft` derived from it (`src/lib/draft.ts`), and storage keeps both, so
+"Reset to generated" is just `toDraft(result)`.
+
+- Brief field status is derived: a field is `confirmed` once it no longer reads
+  "To be confirmed". Editing therefore *is* confirmation.
+- Evidence quotes are copied from the request and are never editable.
+- `resultToMarkdown(result, draft)` serialises the draft, so copy and download
+  always match what is on screen.
+
 ## API
 
 `POST /api/analyze`
@@ -118,20 +159,23 @@ src/
     error.tsx             Error boundary
     not-found.tsx         404 page
   components/
-    analysis/             Workspace, results, brief, checklist, questions
+    analysis/             Workspace, results, brief editor, deliverables, questions
     dashboard/            Recent projects
     layout/               App shell and header
     ui/                   Button, badge, textarea primitives
   lib/
     analysis.ts           Deterministic analysis engine
-    export.ts             Markdown serialization
-    storage.ts            localStorage project history
+    draft.ts              Editable draft: confirmation, readiness, checklist
+    export.ts             Markdown serialization (generated or draft)
+    storage.ts            localStorage project history (v2 with v1 migration)
     types.ts              Shared API and domain types
 ```
 
 ## Notes and limitations
 
 - The engine is rule-based, so it is intentionally conservative: it prefers
-  asking a question over guessing.
+  asking a question over guessing. This is a deliberate change from the Round 1
+  plan (see `docs/adr/001-deterministic-analyzer.md`).
 - History is stored per browser only. There is no account or server database.
+- Requirements can be edited but not added or reordered yet.
 - Analyses are deterministic and can be reproduced exactly for a given input.

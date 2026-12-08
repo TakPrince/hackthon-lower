@@ -72,13 +72,62 @@ export interface AnalysisResult {
   questions: Question[];
 }
 
+/** A brief field is confirmed once it no longer reads "To be confirmed". */
+export type FieldStatus = "confirmed" | "unconfirmed";
+
+export interface DraftRequirement {
+  id: string;
+  kind: string;
+  classification: Classification;
+  title: string;
+  description: string;
+  /** Evidence is copied from the request and is never edited by the user. */
+  evidence: Evidence[];
+  clarificationNeeded: string | null;
+  impactAreas: string[];
+}
+
+export interface DraftQuestion {
+  id: string;
+  question: string;
+  priority: Priority;
+  rationale: string;
+  impactAreas: string[];
+  relatedRequirementIds: string[];
+  evidence: Evidence[];
+  /** Set when the user has the answer, so it stops blocking the brief. */
+  resolved: boolean;
+}
+
+export interface DeliverableItem {
+  id: string;
+  label: string;
+  detail: string;
+  checked: boolean;
+  origin: "generated" | "custom";
+}
+
+/**
+ * The user's editable working copy. The generated `AnalysisResult` is never
+ * mutated, so "Reset to generated" always restores the original output.
+ */
+export interface BriefDraft {
+  brief: Brief;
+  requirements: DraftRequirement[];
+  questions: DraftQuestion[];
+  deliverables: DeliverableItem[];
+  updatedAt: string;
+}
+
 export interface SavedProject {
   id: string;
   createdAt: string;
+  updatedAt: string;
   originalRequest: string;
   status: AnalysisStatus;
   title: string;
   result: AnalysisResult;
+  draft: BriefDraft;
 }
 
 export interface ApiError {

@@ -20,9 +20,9 @@ const steps = [
   },
   {
     icon: ListChecks,
-    title: "Send the brief",
+    title: "Review and copy",
     description:
-      "Export a structured brief, readiness checklist, and prioritized clarifying questions.",
+      "Edit the brief, check off deliverables, mark questions answered — then copy the reviewed document or download it as Markdown.",
   },
 ];
 

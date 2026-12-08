@@ -1,4 +1,6 @@
-import { RotateCcw } from "lucide-react";
+"use client";
+
+import { Pencil, RotateCcw, Check, Undo2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -8,8 +10,21 @@ import { RequirementCard } from "./RequirementCard";
 import { AmbiguityList } from "./AmbiguityList";
 import { QuestionList } from "./QuestionList";
 import { ChecklistView } from "./ChecklistView";
+import { DeliverablesChecklist } from "./DeliverablesChecklist";
 import { ExportButtons } from "./ExportButtons";
-import type { AnalysisResult } from "@/lib/types";
+import {
+  addDeliverable,
+  addQuestion,
+  isDraftEdited,
+  removeDeliverable,
+  removeQuestion,
+  setBriefField,
+  setQuestion,
+  setRequirement,
+  toDraft,
+  toggleDeliverable,
+} from "@/lib/draft";
+import type { AnalysisResult, BriefDraft } from "@/lib/types";
 
 const confidenceCopy: Record<AnalysisResult["status"], string> = {
   success: "Brief generated",
@@ -18,65 +33,119 @@ const confidenceCopy: Record<AnalysisResult["status"], string> = {
 
 export function AnalysisResults({
   result,
+  draft,
+  isEditing,
+  onEditingChange,
+  onDraftChange,
   onReset,
 }: {
   result: AnalysisResult;
+  draft: BriefDraft;
+  isEditing: boolean;
+  onEditingChange: (editing: boolean) => void;
+  onDraftChange: (draft: BriefDraft) => void;
   onReset: () => void;
 }) {
   const isSuccess = result.status === "success";
+  const edited = isDraftEdited(draft, result);
+
+  const handleResetDraft = () => onDraftChange(toDraft(result));
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
+      <header className="rounded-xl border border-border bg-card p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={isSuccess ? "confirmed" : "unclear"}>
               {confidenceCopy[result.status]}
             </Badge>
+            {edited ? <Badge variant="default">Edited</Badge> : null}
             <span className="text-sm text-muted-foreground">
-              Saved to recent projects
+              Saved in this browser
             </span>
           </div>
-          <h1 className="m-0 mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-            {result.brief.title || "Analysis result"}
-          </h1>
-          <p className="m-0 mt-1 text-sm text-muted-foreground">
-            {result.requirements.length} requirement
-            {result.requirements.length === 1 ? "" : "s"} identified ·{" "}
-            {result.ambiguities.length} ambigu
-            {result.ambiguities.length === 1 ? "ity" : "ities"} ·{" "}
-            {result.questions.length} open question
-            {result.questions.length === 1 ? "" : "s"}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={isEditing ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => onEditingChange(!isEditing)}
+              aria-pressed={isEditing}
+            >
+              {isEditing ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Pencil className="h-4 w-4" aria-hidden="true" />
+              )}
+              {isEditing ? "Done editing" : "Edit brief"}
+            </Button>
+            <ExportButtons result={result} draft={draft} />
+          </div>
         </div>
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <ExportButtons result={result} />
-          <Button variant="ghost" size="sm" onClick={onReset}>
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Analyze another request
-          </Button>
+
+        <h1 className="m-0 mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
+          {draft.brief.title || "Analysis result"}
+        </h1>
+        <p className="m-0 mt-1 text-sm text-muted-foreground">
+          {draft.requirements.length} requirement
+          {draft.requirements.length === 1 ? "" : "s"} identified ·{" "}
+          {draft.questions.filter((question) => !question.resolved).length} open
+          question
+          {draft.questions.filter((question) => !question.resolved).length === 1
+            ? ""
+            : "s"}{" "}
+          · {draft.deliverables.filter((item) => item.checked).length} of{" "}
+          {draft.deliverables.length} deliverables reviewed
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+          <span aria-live="polite" className="text-xs text-muted-foreground">
+            {isEditing
+              ? "Editing — changes save in this browser and are included when you copy."
+              : edited
+                ? "Edited brief — copy and download include your changes."
+                : "Generated from the original request. Use Edit brief to confirm what you know."}
+          </span>
+          <div className="flex flex-wrap gap-2">
+            {edited ? (
+              <Button variant="ghost" size="sm" onClick={handleResetDraft}>
+                <Undo2 className="h-4 w-4" aria-hidden="true" />
+                Reset to generated
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="sm" onClick={onReset}>
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              Analyze another request
+            </Button>
+          </div>
         </div>
       </header>
 
-      {isSuccess ? (
-        <>
-          <SummaryBar result={result} />
-          <BriefView brief={result.brief} />
-        </>
-      ) : (
+      {isSuccess ? null : (
         <section className="rounded-xl border border-unclear/30 bg-unclear-bg p-5">
           <h2 className="m-0 text-lg font-semibold text-unclear">
             Not enough information to generate a brief
           </h2>
           <p className="m-0 mt-2 text-sm text-unclear">
             The request is too vague to identify a project type, scope, or
-            deliverable. Answer the questions below, then analyze the request
-            again with the added detail.
+            deliverable. Use the questions below to fill the gap, then analyze
+            the request again with the added detail.
           </p>
         </section>
       )}
 
-      {isSuccess && result.requirements.length > 0 ? (
+      <SummaryBar draft={draft} />
+
+      {isSuccess ? (
+        <BriefView
+          brief={draft.brief}
+          editable={isEditing}
+          onChange={(key, value) =>
+            onDraftChange(setBriefField(draft, key, value))
+          }
+        />
+      ) : null}
+
+      {isSuccess && draft.requirements.length > 0 ? (
         <section aria-labelledby="requirements-heading">
           <div className="flex items-baseline justify-between gap-2">
             <h2
@@ -86,14 +155,20 @@ export function AnalysisResults({
               Requirements
             </h2>
             <span className="text-sm text-muted-foreground">
-              Each item is backed by a quote from the request
+              {isEditing
+                ? "Edit the reading, not the quote"
+                : "Each item is backed by a quote from the request"}
             </span>
           </div>
           <div className="mt-3 grid gap-3 md:grid-cols-2">
-            {result.requirements.map((requirement) => (
+            {draft.requirements.map((requirement) => (
               <RequirementCard
                 key={requirement.id}
                 requirement={requirement}
+                editable={isEditing}
+                onChange={(id, patch) =>
+                  onDraftChange(setRequirement(draft, id, patch))
+                }
               />
             ))}
           </div>
@@ -104,9 +179,25 @@ export function AnalysisResults({
         <AmbiguityList ambiguities={result.ambiguities} />
       ) : null}
 
+      {isSuccess ? (
+        <DeliverablesChecklist
+          items={draft.deliverables}
+          editable={isEditing}
+          onToggle={(id) =>
+            onDraftChange(toggleDeliverable(draft, id))
+          }
+          onAdd={(label) => onDraftChange(addDeliverable(draft, label))}
+          onRemove={(id) => onDraftChange(removeDeliverable(draft, id))}
+        />
+      ) : null}
+
       <QuestionList
-        questions={result.questions}
-        requirements={result.requirements}
+        questions={draft.questions}
+        requirements={draft.requirements}
+        editable={isEditing}
+        onEdit={(id, patch) => onDraftChange(setQuestion(draft, id, patch))}
+        onRemove={(id) => onDraftChange(removeQuestion(draft, id))}
+        onAdd={(question) => onDraftChange(addQuestion(draft, question))}
       />
 
       {isSuccess ? <ChecklistView checklist={result.checklist} /> : null}

@@ -1,3 +1,5 @@
+"use client";
+
 import { AlertCircle, CheckCircle2, CircleSlash } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -27,9 +29,6 @@ const statusMeta = {
 export function ChecklistView({ checklist }: { checklist: ChecklistItem[] }) {
   if (checklist.length === 0) return null;
 
-  const ready = checklist.filter((item) => item.status === "complete").length;
-  const percent = Math.round((ready / checklist.length) * 100);
-
   return (
     <section
       aria-labelledby="checklist-heading"
@@ -40,24 +39,17 @@ export function ChecklistView({ checklist }: { checklist: ChecklistItem[] }) {
           id="checklist-heading"
           className="m-0 text-xl font-semibold tracking-tight"
         >
-          Readiness checklist
+          Evidence checks
         </h2>
         <span className="text-sm text-muted-foreground">
-          {ready} of {checklist.length} ready · {percent}%
+          What the request did and did not settle
         </span>
       </div>
 
-      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-confirmed transition-all"
-          style={{ width: `${percent}%` }}
-          role="progressbar"
-          aria-valuenow={percent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label="Brief readiness"
-        />
-      </div>
+      <p className="m-0 mt-2 text-sm text-muted-foreground">
+        Generated from the original wording. Edit the brief above to resolve
+        these — the readiness score follows your edits.
+      </p>
 
       <ul className="m-0 mt-4 flex list-none flex-col gap-2 p-0">
         {checklist.map((item) => {

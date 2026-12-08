@@ -5,16 +5,22 @@ import { Check, Copy, Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { resultToFileName, resultToMarkdown } from "@/lib/export";
-import type { AnalysisResult } from "@/lib/types";
+import type { AnalysisResult, BriefDraft } from "@/lib/types";
 
-export function ExportButtons({ result }: { result: AnalysisResult }) {
+export function ExportButtons({
+  result,
+  draft,
+}: {
+  result: AnalysisResult;
+  draft?: BriefDraft;
+}) {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleCopy = async () => {
     setError(null);
     try {
-      await navigator.clipboard.writeText(resultToMarkdown(result));
+      await navigator.clipboard.writeText(resultToMarkdown(result, draft));
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -24,13 +30,13 @@ export function ExportButtons({ result }: { result: AnalysisResult }) {
 
   const handleDownload = () => {
     setError(null);
-    const blob = new Blob([resultToMarkdown(result)], {
+    const blob = new Blob([resultToMarkdown(result, draft)], {
       type: "text/markdown;charset=utf-8",
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = resultToFileName(result);
+    link.download = resultToFileName(result, draft);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -57,5 +63,4 @@ export function ExportButtons({ result }: { result: AnalysisResult }) {
         {error ?? ""}
       </span>
     </div>
-  );
-}
+  );}

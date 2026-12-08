@@ -1,15 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Sparkles, Wand2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AnalysisResults } from "./AnalysisResults";
-import { getLastRequest, getProject, saveProject } from "@/lib/storage";
+import {
+  getLastRequest,
+  getProject,
+  saveProject,
+  updateProjectDraft,
+} from "@/lib/storage";
 import { useHydrated } from "@/lib/use-hydrated";
-import type { AnalysisResult, ApiResponse } from "@/lib/types";
+import type { ApiResponse, BriefDraft, SavedProject } from "@/lib/types";
 
 const MAX_LENGTH = 20_000;
 
@@ -36,20 +41,20 @@ const samples = [
 
 function loadInitialState(projectId: string | null): {
   request: string;
-  result: AnalysisResult | null;
+  project: SavedProject | null;
 } {
   if (typeof window === "undefined") {
-    return { request: "", result: null };
+    return { request: "", project: null };
   }
 
   if (projectId) {
     const project = getProject(projectId);
     if (project) {
-      return { request: project.originalRequest, result: project.result };
+      return { request: project.originalRequest, project };
     }
   }
 
-  return { request: getLastRequest(), result: null };
+  return { request: getLastRequest(), project: null };
 }
 
 export function AnalyzeWorkspace() {
@@ -79,12 +84,48 @@ export function WorkspaceSkeleton() {
 }
 
 function Workspace({ projectId }: { projectId: string | null }) {
+  const router = useRouter();
   const [initial] = useState(() => loadInitialState(projectId));
   const [originalRequest, setOriginalRequest] = useState(initial.request);
-  const [result, setResult] = useState<AnalysisResult | null>(initial.result);
+  const [project, setProject] = useState<SavedProject | null>(initial.project);
+  const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const saveTimer = useRef<number | null>(null);
+  const pendingDraft = useRef<{ id: string; draft: BriefDraft } | null>(null);
+
+  const flushDraft = useCallback(() => {
+    if (saveTimer.current !== null) {
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    const pending = pendingDraft.current;
+    if (pending) {
+      pendingDraft.current = null;
+      updateProjectDraft(pending.id, pending.draft);
+    }
+  }, []);
+
+  useEffect(() => flushDraft, [flushDraft]);
+
+  const handleDraftChange = (next: BriefDraft) => {
+    setProject((current) =>
+      current
+        ? {
+            ...current,
+            draft: next,
+            updatedAt: next.updatedAt,
+            title: next.brief.title?.trim() || current.title,
+          }
+        : current
+    );
+
+    if (!project) return;
+    pendingDraft.current = { id: project.id, draft: next };
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(flushDraft, 400);
+  };
 
   const focusInput = () => {
     window.requestAnimationFrame(() => textareaRef.current?.focus());
@@ -123,8 +164,11 @@ function Workspace({ projectId }: { projectId: string | null }) {
         throw new Error(message);
       }
 
-      setResult(data.result);
-      saveProject(data.result);
+      const saved = saveProject(data.result);
+      setProject(saved);
+      setIsEditing(false);
+      // Make the analysis addressable so a reload reopens the same brief.
+      router.replace(`/analyze?project=${saved.id}`, { scroll: false });
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (caught) {
       if (caught instanceof DOMException && caught.name === "AbortError") {
@@ -144,28 +188,42 @@ function Workspace({ projectId }: { projectId: string | null }) {
 
   const handleClear = () => {
     setOriginalRequest("");
-    setResult(null);
+    setProject(null);
+    setIsEditing(false);
     setError(null);
     focusInput();
   };
 
   const handleReset = () => {
-    setResult(null);
+    flushDraft();
+    setProject(null);
+    setIsEditing(false);
     setOriginalRequest("");
     setError(null);
+    router.replace("/analyze", { scroll: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
     focusInput();
   };
 
   const handleSample = (value: string) => {
     setOriginalRequest(value);
-    setResult(null);
+    setProject(null);
+    setIsEditing(false);
     setError(null);
     focusInput();
   };
 
-  if (result) {
-    return <AnalysisResults result={result} onReset={handleReset} />;
+  if (project) {
+    return (
+      <AnalysisResults
+        result={project.result}
+        draft={project.draft}
+        isEditing={isEditing}
+        onEditingChange={setIsEditing}
+        onDraftChange={handleDraftChange}
+        onReset={handleReset}
+      />
+    );
   }
 
   return (
