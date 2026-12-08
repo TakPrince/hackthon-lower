@@ -172,6 +172,7 @@ const TECHNOLOGIES: TechRule[] = [
   { label: "Flask", pattern: /\bflask\b/i },
   { label: "Laravel", pattern: /\blaravel\b/i },
   { label: "PHP", pattern: /\bphp\b/i },
+  { label: "WordPress", pattern: /\bwordpress\b/i },
   { label: "Python", pattern: /\bpython\b/i },
   { label: "Ruby on Rails", pattern: /\bruby\s+on\s+rails\b/i },
   { label: "PostgreSQL", pattern: /\bpostgres(?:ql)?\b/i },
@@ -238,6 +239,28 @@ const FEATURES: FeatureRule[] = [
     title: "Admin dashboard",
     description: "An administrative area is required.",
     pattern: /\badmin(?:istrator)?(?:\s+(?:panel|dashboard|area))?\b/i,
+    impactAreas: ["scope", "implementation"],
+  },
+  {
+    key: "user_management",
+    title: "User management",
+    description: "An administrator can manage user accounts.",
+    pattern: /\buser\s+management\b/i,
+    impactAreas: ["scope", "implementation", "security"],
+  },
+  {
+    key: "roles",
+    title: "Role permissions",
+    description: "Access is controlled by user roles or permissions.",
+    pattern:
+      /\brole(?:-|\s+)based\s+access\b|\brole\s+permissions?\b|\buser\s+roles?\b/i,
+    impactAreas: ["scope", "implementation", "security"],
+  },
+  {
+    key: "data_export",
+    title: "Data export",
+    description: "Data can be exported for use outside the product.",
+    pattern: /\bcsv\b|\bexports?\b/i,
     impactAreas: ["scope", "implementation"],
   },
   {
@@ -355,6 +378,7 @@ const PAGE_NAMES = [
   "privacy",
   "settings",
   "profile",
+  "portal",
 ];
 
 const PAGE_NAME_PATTERN = new RegExp(

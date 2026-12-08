@@ -57,9 +57,10 @@ the exact step a judge can repeat in a private window. Verified on 8 December
 | --- | --- | --- |
 | Types | `npx tsc --noEmit` | clean |
 | Lint | `npm run lint` | clean |
-| Unit tests | `npm test` | 23/23 pass |
-| Build | `npm run build` | 6 routes, no warnings |
-| Browser E2E | headless Chromium, desktop + mobile | 20/20 pass |
+| Unit tests | `npm test` | 37/37 pass |
+| Corpus | `tests/corpus.test.ts` | 10 requests, 95% deliverable recall, 100% quote traceability |
+| Build | `npm run build` | 4 routes, no warnings |
+| Browser E2E | headless Chromium, desktop + mobile | 22/22 pass |
 | Review flow | requirement edit, add/remove, reset | 10/10 pass |
 | Console | hydration/console errors during flow | none |
 

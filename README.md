@@ -52,7 +52,7 @@ npm run dev     # start the development server
 npm run build   # production build
 npm run start   # serve the production build
 npm run lint    # ESLint
-npm test        # analyzer + export tests (Node test runner via tsx)
+npm test        # analyzer, draft, storage, export, and corpus tests
 npx tsc --noEmit # type check
 ```
 
@@ -103,6 +103,9 @@ provider call that returns the same `AnalysisResult` shape from
 
 - `docs/round2-acceptance.md` — the acceptance checklist with verification
   evidence.
+- `docs/round2-corpus.md` — 10 requests through the analyzer, with recall and
+  traceability results.
+- `docs/submission.md` — Round 2 submission write-up.
 - `docs/adr/` — decisions behind the analyzer, storage, and the editable draft.
 - `docs/screenshots/` — captured from the running app.
 
