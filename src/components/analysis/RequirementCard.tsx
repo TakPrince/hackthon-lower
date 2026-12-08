@@ -3,7 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { CLASSIFICATIONS } from "@/lib/draft";
-import type { Classification, DraftRequirement } from "@/lib/types";
+import type { Classification, Requirement } from "@/lib/types";
 
 const badgeVariant: Record<Classification, "confirmed" | "unclear" | "missing"> =
   {
@@ -27,13 +27,13 @@ export function RequirementCard({
   editable = false,
   onChange,
 }: {
-  requirement: DraftRequirement;
+  requirement: Requirement;
   editable?: boolean;
   onChange?: (
     id: string,
     patch: Partial<
       Pick<
-        DraftRequirement,
+        Requirement,
         "title" | "description" | "classification" | "clarificationNeeded"
       >
     >

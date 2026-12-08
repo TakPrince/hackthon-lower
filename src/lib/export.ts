@@ -12,6 +12,10 @@ const statusMark: Record<Classification, string> = {
   Missing: "Missing",
 };
 
+function section(lines: string[], heading: string, body: string): void {
+  lines.push("", `## ${heading}`, "", body);
+}
+
 function toMarkdown(result: AnalysisResult, draft?: BriefDraft): string {
   const lines: string[] = [];
   const brief = draft?.brief ?? result.brief;
@@ -20,42 +24,23 @@ function toMarkdown(result: AnalysisResult, draft?: BriefDraft): string {
   const edited = draft ? isDraftEdited(draft, result) : false;
 
   lines.push(`# ${title}`);
-  lines.push("");
-  lines.push("## Original request");
-  lines.push("");
-  lines.push(`> ${result.originalRequest.replace(/\n/g, "\n> ")}`);
-  lines.push("");
-  lines.push("## Project overview");
-  lines.push("");
-  lines.push(value(brief.projectOverview));
-  lines.push("");
-  lines.push("## Objectives");
-  lines.push("");
-  lines.push(value(brief.objectives));
-  lines.push("");
-  lines.push("## Confirmed deliverables");
-  lines.push("");
-  lines.push(value(brief.confirmedDeliverables));
-  lines.push("");
-  lines.push("## Confirmed requirements");
-  lines.push("");
-  lines.push(value(brief.confirmedRequirements));
-  lines.push("");
-  lines.push("## Technical constraints");
-  lines.push("");
-  lines.push(value(brief.technicalConstraints));
-  lines.push("");
-  lines.push("## Timeline and responsibilities");
-  lines.push("");
-  lines.push(value(brief.timelineAndResponsibilities));
-  lines.push("");
-  lines.push("## Scope of work");
-  lines.push("");
-  lines.push(value(brief.scopeOfWork));
-  lines.push("");
-  lines.push("## Unresolved requirements");
-  lines.push("");
-  lines.push(value(brief.unresolvedRequirements));
+  section(
+    lines,
+    "Original request",
+    `> ${result.originalRequest.replace(/\n/g, "\n> ")}`
+  );
+  section(lines, "Project overview", value(brief.projectOverview));
+  section(lines, "Objectives", value(brief.objectives));
+  section(lines, "Confirmed deliverables", value(brief.confirmedDeliverables));
+  section(lines, "Confirmed requirements", value(brief.confirmedRequirements));
+  section(lines, "Technical constraints", value(brief.technicalConstraints));
+  section(
+    lines,
+    "Timeline and responsibilities",
+    value(brief.timelineAndResponsibilities)
+  );
+  section(lines, "Scope of work", value(brief.scopeOfWork));
+  section(lines, "Unresolved requirements", value(brief.unresolvedRequirements));
 
   if (requirements.length > 0) {
     lines.push("");

@@ -48,6 +48,8 @@ export function AnalysisResults({
 }) {
   const isSuccess = result.status === "success";
   const edited = isDraftEdited(draft, result);
+  const openQuestions = draft.questions.filter((question) => !question.resolved);
+  const checkedDeliverables = draft.deliverables.filter((item) => item.checked);
 
   const handleResetDraft = () => onDraftChange(toDraft(result));
 
@@ -88,13 +90,9 @@ export function AnalysisResults({
         <p className="m-0 mt-1 text-sm text-muted-foreground">
           {draft.requirements.length} requirement
           {draft.requirements.length === 1 ? "" : "s"} identified ·{" "}
-          {draft.questions.filter((question) => !question.resolved).length} open
-          question
-          {draft.questions.filter((question) => !question.resolved).length === 1
-            ? ""
-            : "s"}{" "}
-          · {draft.deliverables.filter((item) => item.checked).length} of{" "}
-          {draft.deliverables.length} deliverables reviewed
+          {openQuestions.length} open question
+          {openQuestions.length === 1 ? "" : "s"} · {checkedDeliverables.length}{" "}
+          of {draft.deliverables.length} deliverables reviewed
         </p>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">

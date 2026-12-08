@@ -75,18 +75,6 @@ export interface AnalysisResult {
 /** A brief field is confirmed once it no longer reads "To be confirmed". */
 export type FieldStatus = "confirmed" | "unconfirmed";
 
-export interface DraftRequirement {
-  id: string;
-  kind: string;
-  classification: Classification;
-  title: string;
-  description: string;
-  /** Evidence is copied from the request and is never edited by the user. */
-  evidence: Evidence[];
-  clarificationNeeded: string | null;
-  impactAreas: string[];
-}
-
 export interface DraftQuestion {
   id: string;
   question: string;
@@ -113,7 +101,7 @@ export interface DeliverableItem {
  */
 export interface BriefDraft {
   brief: Brief;
-  requirements: DraftRequirement[];
+  requirements: Requirement[];
   questions: DraftQuestion[];
   deliverables: DeliverableItem[];
   updatedAt: string;

@@ -1,20 +1,56 @@
 import { toDraft } from "./draft";
-import type { AnalysisResult, BriefDraft, SavedProject } from "./types";
+import { createId } from "./utils";
+import type {
+  AnalysisResult,
+  Brief,
+  BriefDraft,
+  DeliverableItem,
+  DraftQuestion,
+  SavedProject,
+} from "./types";
 
 const STORAGE_KEY = "briefready_projects_v2";
 const LEGACY_STORAGE_KEY = "briefready_projects_v1";
 const LAST_REQUEST_KEY = "briefready_last_request";
 const MAX_PROJECTS = 20;
 
+const BRIEF_KEYS: Array<keyof Brief> = [
+  "title",
+  "projectOverview",
+  "objectives",
+  "confirmedDeliverables",
+  "confirmedRequirements",
+  "technicalConstraints",
+  "timelineAndResponsibilities",
+  "scopeOfWork",
+  "unresolvedRequirements",
+];
+
 function isBrowser() {
-  return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+  if (typeof window === "undefined") return false;
+  try {
+    return Boolean(window.localStorage);
+  } catch {
+    return false;
+  }
 }
 
-function createId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID();
+function readStored(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
   }
-  return `project_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// shortcut: storage can be full or blocked, in which case the brief still works
+// in memory; add a persistence fallback if this becomes a support issue.
+function writeStored(key: string, value: string): void {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    /* analysis and editing must not fail because history could not be written */
+  }
 }
 
 function parseList(raw: string | null): unknown[] {
@@ -37,33 +73,79 @@ function isResult(value: unknown): value is AnalysisResult {
   );
 }
 
-function normaliseDraft(value: unknown, result: AnalysisResult): BriefDraft {
-  if (value && typeof value === "object") {
-    const candidate = value as Partial<BriefDraft>;
-    if (
-      candidate.brief &&
-      typeof candidate.brief === "object" &&
-      Array.isArray(candidate.requirements) &&
-      Array.isArray(candidate.questions) &&
-      Array.isArray(candidate.deliverables)
-    ) {
-      return {
-        brief: candidate.brief,
-        requirements: candidate.requirements,
-        questions: candidate.questions.map((question) => ({
-          ...question,
-          resolved: Boolean(question.resolved),
-        })),
-        deliverables: candidate.deliverables,
-        updatedAt:
-          typeof candidate.updatedAt === "string"
-            ? candidate.updatedAt
-            : new Date().toISOString(),
-      };
-    }
-  }
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object"
+    ? (value as Record<string, unknown>)
+    : {};
+}
 
-  return toDraft(result);
+function isRequirementItem(value: unknown): boolean {
+  const item = asRecord(value);
+  return (
+    typeof item.id === "string" &&
+    typeof item.title === "string" &&
+    typeof item.description === "string" &&
+    typeof item.classification === "string" &&
+    Array.isArray(item.evidence)
+  );
+}
+
+function isQuestionItem(value: unknown): boolean {
+  const item = asRecord(value);
+  return (
+    typeof item.id === "string" &&
+    typeof item.question === "string" &&
+    typeof item.priority === "string"
+  );
+}
+
+function isDeliverableItem(value: unknown): boolean {
+  const item = asRecord(value);
+  return (
+    typeof item.id === "string" &&
+    typeof item.label === "string" &&
+    typeof item.checked === "boolean"
+  );
+}
+
+function isDraft(value: unknown): value is BriefDraft {
+  const draft = asRecord(value);
+  return (
+    Boolean(draft.brief) &&
+    typeof draft.brief === "object" &&
+    Array.isArray(draft.requirements) &&
+    draft.requirements.every(isRequirementItem) &&
+    Array.isArray(draft.questions) &&
+    draft.questions.every(isQuestionItem) &&
+    Array.isArray(draft.deliverables) &&
+    draft.deliverables.every(isDeliverableItem)
+  );
+}
+
+function normaliseDraft(value: unknown, result: AnalysisResult): BriefDraft {
+  if (!isDraft(value)) return toDraft(result);
+
+  const rawBrief = value.brief as unknown as Record<string, unknown>;
+  const brief = Object.fromEntries(
+    BRIEF_KEYS.map((key) => [
+      key,
+      typeof rawBrief[key] === "string" ? rawBrief[key] : "",
+    ])
+  ) as unknown as Brief;
+
+  return {
+    brief,
+    requirements: value.requirements,
+    questions: value.questions.map((question: DraftQuestion) => ({
+      ...question,
+      resolved: Boolean(question.resolved),
+    })),
+    deliverables: value.deliverables as DeliverableItem[],
+    updatedAt:
+      typeof value.updatedAt === "string"
+        ? value.updatedAt
+        : new Date().toISOString(),
+  };
 }
 
 function toSavedProject(
@@ -124,42 +206,29 @@ export function parseStoredProjects(
 export function listProjects(): SavedProject[] {
   if (!isBrowser()) return [];
 
-  const rawV2 = window.localStorage.getItem(STORAGE_KEY);
-  const rawV1 = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+  const rawV2 = readStored(STORAGE_KEY);
+  const rawV1 = readStored(LEGACY_STORAGE_KEY);
   const projects = parseStoredProjects(rawV2, rawV1);
 
   // Write the migrated records back once so v1 data is upgraded in place.
   if (!rawV2 && rawV1 && projects.length > 0) {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(projects));
+    writeStored(STORAGE_KEY, JSON.stringify(projects));
   }
 
   return projects;
 }
 
 function writeProjects(projects: SavedProject[]): void {
-  if (!isBrowser()) return;
-  window.localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(projects.slice(0, MAX_PROJECTS))
-  );
+  writeStored(STORAGE_KEY, JSON.stringify(projects.slice(0, MAX_PROJECTS)));
 }
 
 export function getProject(id: string): SavedProject | null {
   return listProjects().find((project) => project.id === id) ?? null;
 }
 
-export function getLastProject(): SavedProject | null {
-  return listProjects()[0] ?? null;
-}
-
 export function getLastRequest(): string {
   if (!isBrowser()) return "";
-  return window.localStorage.getItem(LAST_REQUEST_KEY) ?? "";
-}
-
-export function saveLastRequest(request: string): void {
-  if (!isBrowser()) return;
-  window.localStorage.setItem(LAST_REQUEST_KEY, request);
+  return readStored(LAST_REQUEST_KEY) ?? "";
 }
 
 export function saveProject(result: AnalysisResult): SavedProject {
@@ -169,11 +238,12 @@ export function saveProject(result: AnalysisResult): SavedProject {
     (project) => project.originalRequest.trim().toLowerCase() === normalized
   );
 
+  // Re-analysing the same request keeps the user's edits.
   const draft = existing ? existing.draft : toDraft(result);
   const now = new Date().toISOString();
 
   const project: SavedProject = {
-    id: existing?.id ?? createId(),
+    id: existing?.id ?? createId("project"),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     originalRequest: result.originalRequest,
@@ -184,14 +254,12 @@ export function saveProject(result: AnalysisResult): SavedProject {
   };
 
   writeProjects([project, ...projects.filter((item) => item.id !== project.id)]);
-  saveLastRequest(result.originalRequest);
+  writeStored(LAST_REQUEST_KEY, result.originalRequest);
 
   return project;
 }
 
 export function updateProjectDraft(id: string, draft: BriefDraft): void {
-  if (!isBrowser()) return;
-
   const projects = listProjects();
   const index = projects.findIndex((project) => project.id === id);
   if (index < 0) return;
@@ -210,12 +278,5 @@ export function updateProjectDraft(id: string, draft: BriefDraft): void {
 }
 
 export function deleteProject(id: string): void {
-  if (!isBrowser()) return;
   writeProjects(listProjects().filter((project) => project.id !== id));
-}
-
-export function clearProjects(): void {
-  if (!isBrowser()) return;
-  window.localStorage.removeItem(STORAGE_KEY);
-  window.localStorage.removeItem(LEGACY_STORAGE_KEY);
 }

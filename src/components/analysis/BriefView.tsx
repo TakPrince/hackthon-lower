@@ -90,7 +90,7 @@ export function BriefView({
             const status = fieldStatus(raw);
             return (
               <div key={field.key} className="min-w-0">
-                <dt className="m-0 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <dt className="m-0 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                   {field.label}
                 </dt>
                 <dd

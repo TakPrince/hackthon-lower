@@ -1,3 +1,4 @@
+import { createId } from "./utils";
 import type {
   AnalysisResult,
   Brief,
@@ -5,45 +6,24 @@ import type {
   Classification,
   DeliverableItem,
   DraftQuestion,
-  DraftRequirement,
   FieldStatus,
   Priority,
+  Requirement,
 } from "./types";
 
 /** The brief fields shown in the editor, in display order. */
 export const BRIEF_FIELDS: Array<{
   key: Exclude<keyof Brief, "title">;
   label: string;
-  impactArea: string;
 }> = [
-  { key: "projectOverview", label: "Project overview", impactArea: "scope" },
-  { key: "objectives", label: "Objectives", impactArea: "scope" },
-  {
-    key: "confirmedDeliverables",
-    label: "Confirmed deliverables",
-    impactArea: "scope",
-  },
-  {
-    key: "confirmedRequirements",
-    label: "Confirmed requirements",
-    impactArea: "implementation",
-  },
-  {
-    key: "technicalConstraints",
-    label: "Technical constraints",
-    impactArea: "implementation",
-  },
-  {
-    key: "timelineAndResponsibilities",
-    label: "Timeline and responsibilities",
-    impactArea: "timeline",
-  },
-  { key: "scopeOfWork", label: "Scope of work", impactArea: "scope" },
-  {
-    key: "unresolvedRequirements",
-    label: "Unresolved requirements",
-    impactArea: "scope",
-  },
+  { key: "projectOverview", label: "Project overview" },
+  { key: "objectives", label: "Objectives" },
+  { key: "confirmedDeliverables", label: "Confirmed deliverables" },
+  { key: "confirmedRequirements", label: "Confirmed requirements" },
+  { key: "technicalConstraints", label: "Technical constraints" },
+  { key: "timelineAndResponsibilities", label: "Timeline and responsibilities" },
+  { key: "scopeOfWork", label: "Scope of work" },
+  { key: "unresolvedRequirements", label: "Unresolved requirements" },
 ];
 
 const UNCONFIRMED_PREFIXES = ["to be confirmed", "to be determined", "tbd"];
@@ -54,15 +34,9 @@ export function isUnconfirmedValue(raw: string): boolean {
   return UNCONFIRMED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
 }
 
+/** A field is confirmed once it no longer reads "To be confirmed". */
 export function fieldStatus(raw: string): FieldStatus {
   return isUnconfirmedValue(raw) ? "unconfirmed" : "confirmed";
-}
-
-export function createDraftId(prefix: string): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefix}_${crypto.randomUUID()}`;
-  }
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
 const DELIVERABLE_KINDS = new Set(["project_type", "pages", "feature"]);
@@ -90,20 +64,12 @@ export function toDraft(result: AnalysisResult): BriefDraft {
   return {
     brief: { ...result.brief },
     requirements: result.requirements.map((requirement) => ({
-      id: requirement.id,
-      kind: requirement.kind,
-      classification: requirement.classification,
-      title: requirement.title,
-      description: requirement.description,
+      ...requirement,
       evidence: requirement.evidence.map((item) => ({ ...item })),
-      clarificationNeeded: requirement.clarificationNeeded,
       impactAreas: [...requirement.impactAreas],
     })),
     questions: result.questions.map((question) => ({
-      id: question.id,
-      question: question.question,
-      priority: question.priority,
-      rationale: question.rationale,
+      ...question,
       impactAreas: [...question.impactAreas],
       relatedRequirementIds: [...question.relatedRequirementIds],
       evidence: question.evidence.map((item) => ({ ...item })),
@@ -116,6 +82,18 @@ export function toDraft(result: AnalysisResult): BriefDraft {
 
 function withUpdate(draft: BriefDraft): BriefDraft {
   return { ...draft, updatedAt: new Date().toISOString() };
+}
+
+function patchById<T extends { id: string }>(
+  items: T[],
+  id: string,
+  patch: Partial<T>
+): T[] {
+  return items.map((item) => (item.id === id ? { ...item, ...patch } : item));
+}
+
+function withoutId<T extends { id: string }>(items: T[], id: string): T[] {
+  return items.filter((item) => item.id !== id);
 }
 
 export function setBriefField(
@@ -131,16 +109,14 @@ export function setRequirement(
   id: string,
   patch: Partial<
     Pick<
-      DraftRequirement,
+      Requirement,
       "title" | "description" | "classification" | "clarificationNeeded"
     >
   >
 ): BriefDraft {
   return withUpdate({
     ...draft,
-    requirements: draft.requirements.map((requirement) =>
-      requirement.id === id ? { ...requirement, ...patch } : requirement
-    ),
+    requirements: patchById<Requirement>(draft.requirements, id, patch),
   });
 }
 
@@ -151,9 +127,7 @@ export function setQuestion(
 ): BriefDraft {
   return withUpdate({
     ...draft,
-    questions: draft.questions.map((question) =>
-      question.id === id ? { ...question, ...patch } : question
-    ),
+    questions: patchById<DraftQuestion>(draft.questions, id, patch),
   });
 }
 
@@ -166,7 +140,7 @@ export function addQuestion(
   if (trimmed.length === 0) return draft;
 
   const next: DraftQuestion = {
-    id: createDraftId("question"),
+    id: createId("question"),
     question: trimmed,
     priority,
     rationale: "Added during review.",
@@ -180,10 +154,7 @@ export function addQuestion(
 }
 
 export function removeQuestion(draft: BriefDraft, id: string): BriefDraft {
-  return withUpdate({
-    ...draft,
-    questions: draft.questions.filter((question) => question.id !== id),
-  });
+  return withUpdate({ ...draft, questions: withoutId(draft.questions, id) });
 }
 
 export function toggleDeliverable(draft: BriefDraft, id: string): BriefDraft {
@@ -204,7 +175,7 @@ export function addDeliverable(draft: BriefDraft, label: string): BriefDraft {
     deliverables: [
       ...draft.deliverables,
       {
-        id: createDraftId("deliverable"),
+        id: createId("deliverable"),
         label: trimmed,
         detail: "Added during review.",
         checked: false,
@@ -217,7 +188,7 @@ export function addDeliverable(draft: BriefDraft, label: string): BriefDraft {
 export function removeDeliverable(draft: BriefDraft, id: string): BriefDraft {
   return withUpdate({
     ...draft,
-    deliverables: draft.deliverables.filter((item) => item.id !== id),
+    deliverables: withoutId(draft.deliverables, id),
   });
 }
 

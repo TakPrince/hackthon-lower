@@ -6,7 +6,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import type { DraftQuestion, DraftRequirement, Question } from "@/lib/types";
+import type { DraftQuestion, Question, Requirement } from "@/lib/types";
 
 const priorityVariant: Record<Question["priority"], "high" | "medium" | "low"> =
   {
@@ -24,7 +24,7 @@ export function QuestionList({
   onAdd,
 }: {
   questions: DraftQuestion[];
-  requirements: DraftRequirement[];
+  requirements: Requirement[];
   editable?: boolean;
   onEdit?: (
     id: string,
