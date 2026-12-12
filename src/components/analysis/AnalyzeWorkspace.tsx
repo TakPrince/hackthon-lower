@@ -56,6 +56,14 @@ function loadInitialState(
   const answers = reply ? decodeAnswers(reply) : null;
   if (answers) {
     const saved = getProject(answers.p);
+    if (!saved) {
+      return {
+        request: getLastRequest(),
+        project: null,
+        answerNotice:
+          "That answer link belongs to a project not saved in this browser.",
+      };
+    }
     if (saved) {
       const draft = applyClientAnswers(saved.draft, answers.a);
       updateProjectDraft(saved.id, draft);
@@ -66,6 +74,14 @@ function loadInitialState(
         answerNotice: `${count} client answer${count === 1 ? "" : "s"} applied to this brief.`,
       };
     }
+  }
+
+  if (reply) {
+    return {
+      request: getLastRequest(),
+      project: null,
+      answerNotice: "That answer link is not valid.",
+    };
   }
 
   if (projectId) {
@@ -125,6 +141,7 @@ function Workspace({
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [answerNotice, setAnswerNotice] = useState(initial.answerNotice);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const saveTimer = useRef<number | null>(null);
   const pendingDraft = useRef<{ id: string; draft: BriefDraft } | null>(null);
@@ -176,6 +193,7 @@ function Workspace({
 
     setIsLoading(true);
     setError(null);
+    setAnswerNotice(null);
 
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 25_000);
@@ -225,6 +243,7 @@ function Workspace({
     setProject(null);
     setIsEditing(false);
     setError(null);
+    setAnswerNotice(null);
     focusInput();
   };
 
@@ -234,6 +253,7 @@ function Workspace({
     setIsEditing(false);
     setOriginalRequest("");
     setError(null);
+    setAnswerNotice(null);
     router.replace("/analyze", { scroll: false });
     window.scrollTo({ top: 0, behavior: "smooth" });
     focusInput();
@@ -244,6 +264,7 @@ function Workspace({
     setProject(null);
     setIsEditing(false);
     setError(null);
+    setAnswerNotice(null);
     focusInput();
   };
 
@@ -269,17 +290,23 @@ function Workspace({
     setProject(next);
   };
 
+  const notice = answerNotice ? (
+    <p
+      role="status"
+      className={
+        answerNotice.startsWith("That ")
+          ? "m-0 rounded-md border border-unclear/30 bg-unclear-bg px-3 py-2 text-sm text-unclear"
+          : "m-0 rounded-md border border-confirmed/30 bg-confirmed-bg px-3 py-2 text-sm text-confirmed"
+      }
+    >
+      {answerNotice}
+    </p>
+  ) : null;
+
   if (project) {
     return (
       <div className="flex flex-col gap-4">
-        {initial.answerNotice ? (
-          <p
-            role="status"
-            className="m-0 rounded-md border border-confirmed/30 bg-confirmed-bg px-3 py-2 text-sm text-confirmed"
-          >
-            {initial.answerNotice}
-          </p>
-        ) : null}
+        {notice}
         <AnalysisResults
           result={project.result}
           draft={project.draft}
@@ -300,6 +327,7 @@ function Workspace({
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      {notice}
       <header>
         <h1 className="m-0 text-2xl font-bold tracking-tight sm:text-3xl">
           New project analysis

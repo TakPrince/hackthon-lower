@@ -102,6 +102,7 @@ function toMarkdown(result: AnalysisResult, draft?: BriefDraft): string {
     lines.push("");
     for (const question of answeredQuestions) {
       lines.push(`- ${question.question}`);
+      if (question.answer) lines.push(`  - Answer: ${question.answer}`);
     }
   }
 

@@ -222,7 +222,10 @@ export function parseModelResponse(
 export async function runModelAnalysis(
   request: string
 ): Promise<AnalysisResult | null> {
-  const key = process.env["NVIDI-API"] ?? process.env["NVIDIA-API"];
+  const key =
+    process.env.NVIDIA_API ??
+    process.env["NVIDIA-API"] ??
+    process.env["NVIDI-API"];
   if (!key) return null;
 
   const model = process.env.NVIDIA_MODEL ?? DEFAULT_MODEL;

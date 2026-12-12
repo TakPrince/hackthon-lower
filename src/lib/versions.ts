@@ -117,6 +117,27 @@ export function diffDrafts(before: BriefDraft, after: BriefDraft): DraftChange[]
     add(`${requirement.title} — wording`, old.description, requirement.description);
   }
 
+  const newRequirementIds = new Set(
+    after.requirements.map((requirement) => requirement.id)
+  );
+  for (const requirement of before.requirements) {
+    if (!newRequirementIds.has(requirement.id)) {
+      add(`Removed requirement: ${requirement.title}`, requirement.title, "");
+    }
+  }
+
+  const oldDeliverables = new Map(
+    before.deliverables.map((item) => [item.id, item])
+  );
+  for (const item of after.deliverables) {
+    const old = oldDeliverables.get(item.id);
+    if (!old) {
+      add(`Added deliverable: ${item.label}`, "", item.label);
+      continue;
+    }
+    add(`Deliverable: ${item.label}`, String(old.checked), String(item.checked));
+  }
+
   const oldQuestions = new Map(
     before.questions.map((question) => [question.id, question])
   );

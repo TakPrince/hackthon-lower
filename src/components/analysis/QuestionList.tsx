@@ -127,6 +127,15 @@ export function QuestionList({
                     {question.rationale}
                   </p>
 
+                  {question.answer ? (
+                    <p className="m-0 mt-2 rounded-md border border-confirmed/30 bg-confirmed-bg px-3 py-2 text-sm">
+                      <span className="font-medium text-confirmed">
+                        Client answer:{" "}
+                      </span>
+                      {question.answer}
+                    </p>
+                  ) : null}
+
                   {question.relatedRequirementIds.length > 0 ? (
                     <p className="m-0 mt-2 text-xs text-muted-foreground">
                       Related to:{" "}

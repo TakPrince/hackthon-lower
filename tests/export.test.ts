@@ -84,7 +84,10 @@ test("deliverables checklist and answered questions appear in the export", async
   const withChecked = toggleDeliverable(draft, first.id);
   const withCustom = addDeliverable(withChecked, "Admin dashboard");
   const question = withCustom.questions[0];
-  const withAnswer = setQuestion(withCustom, question.id, { resolved: true });
+  const withAnswer = setQuestion(withCustom, question.id, {
+    resolved: true,
+    answer: "Use Stripe.",
+  });
 
   const markdown = resultToMarkdown(result, withAnswer);
 
@@ -92,6 +95,7 @@ test("deliverables checklist and answered questions appear in the export", async
   assert.match(markdown, /- \[x\] /);
   assert.match(markdown, /- \[ \] Admin dashboard/);
   assert.match(markdown, /### Answered during review/);
+  assert.match(markdown, /  - Answer: Use Stripe\./);
   assert.match(markdown, new RegExp(`- ${question.question.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
 });
 

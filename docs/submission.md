@@ -69,7 +69,7 @@ downloads as Markdown.
 | Analysis | Model path in `src/lib/model.ts`, rule engine in `src/lib/analysis.ts`, one shared `AnalysisResult` type |
 | API | `POST /api/analyze` with input validation, 20,000-character cap, typed error envelope |
 | Persistence | Browser `localStorage`, key `briefready_projects_v2`, v1 migration on read; version snapshots stored with each project |
-| Tests | Node test runner via `tsx` — 47 tests |
+| Tests | Node test runner via `tsx` — 52 tests |
 | Model config | `NVIDIA-API` key, optional `NVIDIA_MODEL` override; no key needed to use the app |
 | Deploy | Vercel |
 
@@ -126,7 +126,7 @@ Full reasoning is in `docs/adr/001-deterministic-analyzer.md`,
 | --- | --- |
 | Round 2 requirements met | `docs/round2-acceptance.md` |
 | 10-request corpus, 95% deliverable recall, 100% quote traceability | `docs/round2-corpus.md`, `tests/corpus.test.ts` |
-| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (47), `npm run build` (5 routes) |
+| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (52), `npm run build` (5 routes) |
 | Browser checks | paste → analyze → edit → confirm → copy → download → reload → dashboard → mobile, zero console errors |
 | Round 3 browser smoke | 15/15: model badge, share link to client, answer link back, merge, version save, compare, approve, restore |
 | Screenshots | `docs/screenshots/` |
@@ -156,7 +156,7 @@ link (set `NVIDIA-API` in the environment to activate the model path):
 
 ## Testing details
 
-- **47 automated tests** via `npm test`: analyzer, model validator, draft,
+- **52 automated tests** via `npm test`: analyzer, model validator, draft,
   clarification merge, versions, storage, export, and the 10-request corpus.
 - **Corpus:** 10 requests, 95% stated-deliverable recall (20/21), 100% evidence
   traceability — every reported quote is an exact slice of its request.

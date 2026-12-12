@@ -79,6 +79,6 @@ export async function GET() {
   return NextResponse.json({
     status: "ok",
     message: "BriefReady analysis API is running",
-    version: 2,
+    version: 3,
   });
 }

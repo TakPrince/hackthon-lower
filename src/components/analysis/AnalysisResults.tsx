@@ -86,7 +86,9 @@ export function AnalysisResults({
       await navigator.clipboard.writeText(url);
       setShareState("copied");
     } catch {
+      // No clipboard permission: still let the user take the link.
       setShareState("failed");
+      window.prompt("Copy this question link", url);
     }
   };
 

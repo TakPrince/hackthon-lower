@@ -58,6 +58,30 @@ test("approval is exclusive and restore brings back the snapshot", async () => {
   assert.equal(restoreVersion(restored, "unknown"), restored);
 });
 
+test("diff shows removed requirements and checked deliverables", async () => {
+  const result = await runAnalysis(
+    "Build a 5-page website with a contact form. Finish by 20 December 2026."
+  );
+  const before = toDraft(result);
+  const after = {
+    ...before,
+    requirements: before.requirements.slice(1),
+    deliverables: before.deliverables.map((item, index) =>
+      index === 0 ? { ...item, checked: true } : item
+    ),
+  };
+
+  const changes = diffDrafts(before, after);
+  assert.ok(
+    changes.some((item) =>
+      item.label.startsWith("Removed requirement:")
+    )
+  );
+  assert.ok(
+    changes.some((item) => item.label.startsWith("Deliverable:"))
+  );
+});
+
 test("diff lists changed fields and versions survive storage parsing", async () => {
   const saved = createVersion(await project());
   const snapshot = (saved.versions ?? [])[0];
