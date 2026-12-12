@@ -28,7 +28,7 @@ export const BRIEF_FIELDS: Array<{
 
 const UNCONFIRMED_PREFIXES = ["to be confirmed", "to be determined", "tbd"];
 
-export function isUnconfirmedValue(raw: string): boolean {
+function isUnconfirmedValue(raw: string): boolean {
   const normalized = (raw ?? "").trim().toLowerCase();
   if (normalized.length === 0) return true;
   return UNCONFIRMED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
@@ -123,7 +123,7 @@ export function setRequirement(
 export function setQuestion(
   draft: BriefDraft,
   id: string,
-  patch: Partial<Pick<DraftQuestion, "question" | "resolved" | "priority">>
+  patch: Partial<Pick<DraftQuestion, "question" | "resolved" | "priority" | "answer">>
 ): BriefDraft {
   return withUpdate({
     ...draft,

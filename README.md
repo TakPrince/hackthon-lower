@@ -10,6 +10,14 @@ Tailwind CSS 4, and TypeScript.
 
 ## Features
 
+- **Model-assisted extraction** — with an API key set, the analyzer uses a
+  language model and checks every quote against the request; without one, a
+  deterministic rule engine runs. A badge shows which path was used.
+- **Client question link** — share the open questions as a URL the client can
+  answer without signing in; their reply link merges the answers into the draft
+  and confirms the requirements they resolve.
+- **Versioned briefs** — save snapshots, compare a saved version with the
+  current draft, mark one client-approved, and restore any version.
 - **Evidence-backed requirements** — every confirmed or unclear item keeps the
   quote and character offsets from the original request.
 - **Three-way classification** — Confirmed, Unclear, and Missing, with impact
@@ -48,18 +56,20 @@ Open [http://localhost:3000](http://localhost:3000).
 ### Scripts
 
 ```bash
-npm run dev     # start the development server
-npm run build   # production build
-npm run start   # serve the production build
-npm run lint    # ESLint
-npm test        # analyzer, draft, storage, export, and corpus tests
-npx tsc --noEmit # type check
+npm run dev        # start the development server
+npm run build      # production build
+npm run start      # serve the production build
+npm run lint       # ESLint
+npm run typecheck  # type check
+npm test           # analyzer, model, draft, storage, export, corpus, and review tests
 ```
 
 ## How the analysis works
 
-The analyzer lives in `src/lib/analysis.ts`. It is a deterministic,
-rule-based engine — no external AI key is required:
+The rule engine lives in `src/lib/analysis.ts`. With `NVIDIA-API` set,
+`src/lib/model.ts` calls a hosted model first; every reported quote must be an
+exact slice of the request, and any error or timeout falls back to the rule
+engine. No key is required to use the app. The rules then work as follows:
 
 1. **Project type** — recognises websites, e-commerce, portfolios, landing
    pages, dashboards, mobile apps, APIs, games, and more.
@@ -74,9 +84,9 @@ rule-based engine — no external AI key is required:
 6. **Brief assembly** — confirmed items build the brief, while unresolved items
    are collected under “Unresolved requirements”.
 
-To swap in a language model later, replace the body of `runAnalysis` with a
-provider call that returns the same `AnalysisResult` shape from
-`src/lib/types.ts`. The API route and UI do not need to change.
+`POST /api/analyze` calls `runModelAnalysis` first and falls back to
+`runAnalysis`. Both return the same `AnalysisResult` from `src/lib/types.ts`.
+Set `NVIDIA_MODEL` to use a different model from the catalog.
 
 ## Demo scenarios
 
@@ -98,6 +108,10 @@ provider call that returns the same `AnalysisResult` shape from
    requirement's classification.
 5. **Copy brief** — the clipboard now holds the reviewed document, not the raw
    output. **Reset to generated** restores the original at any time.
+6. **Share questions** — send the client a link; their answers come back as a
+   link that resolves the matching questions and requirements.
+7. **Save a version** — snapshot the draft before sharing, then compare,
+   approve, or restore versions from the Brief versions section.
 
 ## Documentation
 
@@ -105,7 +119,7 @@ provider call that returns the same `AnalysisResult` shape from
   evidence.
 - `docs/round2-corpus.md` — 10 requests through the analyzer, with recall and
   traceability results.
-- `docs/submission.md` — Round 2 submission write-up.
+- `docs/submission.md` — Round 2 write-up plus the Round 3 improvements delivered.
 - `docs/adr/` — decisions behind the analyzer, storage, and the editable draft.
 - `docs/screenshots/` — captured from the running app.
 

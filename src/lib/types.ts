@@ -85,6 +85,8 @@ export interface DraftQuestion {
   evidence: Evidence[];
   /** Set when the user has the answer, so it stops blocking the brief. */
   resolved: boolean;
+  /** Filled when the client answers through the shared question link. */
+  answer?: string;
 }
 
 export interface DeliverableItem {
@@ -107,6 +109,15 @@ export interface BriefDraft {
   updatedAt: string;
 }
 
+/** A saved snapshot of an editable brief, with whether the client approved it. */
+export interface BriefVersion {
+  id: string;
+  label: string;
+  createdAt: string;
+  draft: BriefDraft;
+  approved: boolean;
+}
+
 export interface SavedProject {
   id: string;
   createdAt: string;
@@ -116,6 +127,8 @@ export interface SavedProject {
   title: string;
   result: AnalysisResult;
   draft: BriefDraft;
+  analysisSource?: "model" | "rules";
+  versions?: BriefVersion[];
 }
 
 export interface ApiError {
@@ -125,5 +138,5 @@ export interface ApiError {
 }
 
 export type ApiResponse =
-  | { ok: true; result: AnalysisResult }
+  | { ok: true; result: AnalysisResult; source?: "model" | "rules" }
   | { ok: false; error: ApiError };

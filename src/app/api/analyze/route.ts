@@ -2,9 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { runAnalysis } from "@/lib/analysis";
+import { MAX_REQUEST_LENGTH } from "@/lib/constants";
+import { runModelAnalysis } from "@/lib/model";
 import type { ApiResponse } from "@/lib/types";
 
-const MAX_REQUEST_LENGTH = 20_000;
+// A model call can take up to 18s; the default function limit can be shorter.
+export const maxDuration = 30;
 
 function errorResponse(
   code: string,
@@ -52,8 +55,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const result = await runAnalysis(requestText);
-    const payload: ApiResponse = { ok: true, result };
+    const modelResult =
+      requestText.length > 0 ? await runModelAnalysis(requestText) : null;
+    const result = modelResult ?? (await runAnalysis(requestText));
+    const payload: ApiResponse = {
+      ok: true,
+      result,
+      source: modelResult ? "model" : "rules",
+    };
     return NextResponse.json(payload);
   } catch (error) {
     console.error("Analysis API error:", error);

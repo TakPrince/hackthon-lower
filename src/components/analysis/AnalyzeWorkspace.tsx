@@ -7,16 +7,18 @@ import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AnalysisResults } from "./AnalysisResults";
+import { applyClientAnswers, decodeAnswers } from "@/lib/clarification";
+import { MAX_REQUEST_LENGTH } from "@/lib/constants";
 import {
   getLastRequest,
   getProject,
   saveProject,
   updateProjectDraft,
+  updateProjectVersions,
 } from "@/lib/storage";
+import { approveVersion, createVersion, restoreVersion } from "@/lib/versions";
 import { useHydrated } from "@/lib/use-hydrated";
 import type { ApiResponse, BriefDraft, SavedProject } from "@/lib/types";
-
-const MAX_LENGTH = 20_000;
 
 const samples = [
   {
@@ -39,34 +41,60 @@ const samples = [
   },
 ];
 
-function loadInitialState(projectId: string | null): {
+function loadInitialState(
+  projectId: string | null,
+  reply: string | null
+): {
   request: string;
   project: SavedProject | null;
+  answerNotice: string | null;
 } {
   if (typeof window === "undefined") {
-    return { request: "", project: null };
+    return { request: "", project: null, answerNotice: null };
+  }
+
+  const answers = reply ? decodeAnswers(reply) : null;
+  if (answers) {
+    const saved = getProject(answers.p);
+    if (saved) {
+      const draft = applyClientAnswers(saved.draft, answers.a);
+      updateProjectDraft(saved.id, draft);
+      const count = Object.keys(answers.a).length;
+      return {
+        request: saved.originalRequest,
+        project: { ...saved, draft },
+        answerNotice: `${count} client answer${count === 1 ? "" : "s"} applied to this brief.`,
+      };
+    }
   }
 
   if (projectId) {
     const project = getProject(projectId);
     if (project) {
-      return { request: project.originalRequest, project };
+      return { request: project.originalRequest, project, answerNotice: null };
     }
   }
 
-  return { request: getLastRequest(), project: null };
+  return { request: getLastRequest(), project: null, answerNotice: null };
 }
 
 export function AnalyzeWorkspace() {
   const searchParams = useSearchParams();
   const hydrated = useHydrated();
   const projectId = searchParams.get("project");
+  const reply = searchParams.get("reply");
 
   if (!hydrated) {
     return <WorkspaceSkeleton />;
   }
 
-  return <Workspace key={projectId ?? "new"} projectId={projectId} />;
+  return (
+    <Workspace
+      key={`${projectId ?? "new"}:${reply ?? ""}`}
+      projectId={projectId}
+      reply={reply}
+    />
+  );
 }
 
 export function WorkspaceSkeleton() {
@@ -83,9 +111,15 @@ export function WorkspaceSkeleton() {
   );
 }
 
-function Workspace({ projectId }: { projectId: string | null }) {
+function Workspace({
+  projectId,
+  reply,
+}: {
+  projectId: string | null;
+  reply: string | null;
+}) {
   const router = useRouter();
-  const [initial] = useState(() => loadInitialState(projectId));
+  const [initial] = useState(() => loadInitialState(projectId, reply));
   const [originalRequest, setOriginalRequest] = useState(initial.request);
   const [project, setProject] = useState<SavedProject | null>(initial.project);
   const [isEditing, setIsEditing] = useState(false);
@@ -144,7 +178,7 @@ function Workspace({ projectId }: { projectId: string | null }) {
     setError(null);
 
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 20_000);
+    const timeout = window.setTimeout(() => controller.abort(), 25_000);
 
     try {
       const response = await fetch("/api/analyze", {
@@ -164,7 +198,7 @@ function Workspace({ projectId }: { projectId: string | null }) {
         throw new Error(message);
       }
 
-      const saved = saveProject(data.result);
+      const saved = saveProject(data.result, data.source);
       setProject(saved);
       setIsEditing(false);
       // Make the analysis addressable so a reload reopens the same brief.
@@ -213,16 +247,54 @@ function Workspace({ projectId }: { projectId: string | null }) {
     focusInput();
   };
 
+  const handleSaveVersion = () => {
+    if (!project) return;
+    const next = createVersion(project);
+    updateProjectVersions(project.id, next.versions ?? []);
+    setProject(next);
+  };
+
+  const handleApproveVersion = (versionId: string) => {
+    if (!project) return;
+    const next = approveVersion(project, versionId);
+    updateProjectVersions(project.id, next.versions ?? []);
+    setProject(next);
+  };
+
+  const handleRestoreVersion = (versionId: string) => {
+    if (!project) return;
+    const next = restoreVersion(project, versionId);
+    if (next === project) return;
+    updateProjectDraft(project.id, next.draft);
+    setProject(next);
+  };
+
   if (project) {
     return (
-      <AnalysisResults
-        result={project.result}
-        draft={project.draft}
-        isEditing={isEditing}
-        onEditingChange={setIsEditing}
-        onDraftChange={handleDraftChange}
-        onReset={handleReset}
-      />
+      <div className="flex flex-col gap-4">
+        {initial.answerNotice ? (
+          <p
+            role="status"
+            className="m-0 rounded-md border border-confirmed/30 bg-confirmed-bg px-3 py-2 text-sm text-confirmed"
+          >
+            {initial.answerNotice}
+          </p>
+        ) : null}
+        <AnalysisResults
+          result={project.result}
+          draft={project.draft}
+          isEditing={isEditing}
+          onEditingChange={setIsEditing}
+          onDraftChange={handleDraftChange}
+          onReset={handleReset}
+          projectId={project.id}
+          source={project.analysisSource}
+          versions={project.versions ?? []}
+          onSaveVersion={handleSaveVersion}
+          onApproveVersion={handleApproveVersion}
+          onRestoreVersion={handleRestoreVersion}
+        />
+      </div>
     );
   }
 
@@ -254,7 +326,7 @@ function Workspace({ projectId }: { projectId: string | null }) {
           placeholder="Example: Build a landing page for our new product launch. Include a signup form and finish it by the end of the month."
           disabled={isLoading}
           rows={10}
-          maxLength={MAX_LENGTH}
+          maxLength={MAX_REQUEST_LENGTH}
           aria-describedby="request-help"
           className="mt-2 min-h-56"
         />
@@ -267,7 +339,7 @@ function Workspace({ projectId }: { projectId: string | null }) {
           </span>
           <span>
             {originalRequest.length.toLocaleString()} /{" "}
-            {MAX_LENGTH.toLocaleString()}
+            {MAX_REQUEST_LENGTH.toLocaleString()}
           </span>
         </div>
 

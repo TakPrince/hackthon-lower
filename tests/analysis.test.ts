@@ -169,3 +169,36 @@ test("empty input returns insufficient information", async () => {
   assert.equal(result.originalRequest, "");
   assert.equal(result.questions.length, 5);
 });
+
+test("leading and trailing whitespace do not shift evidence offsets", async () => {
+  const result = await runAnalysis("   Build a website with a contact form.   ");
+  assert.equal(result.originalRequest, "Build a website with a contact form.");
+  assert.ok(result.requirements.flatMap((item) => item.evidence).length > 0);
+  assertEvidenceIsAccurate(result);
+});
+
+test("a date without a prefix is still a confirmed deadline", async () => {
+  const result = await runAnalysis("Build a shop. Finish 20 December 2026.");
+  const deadline = result.requirements.find((item) => item.kind === "deadline");
+  assert.equal(deadline?.classification, "Confirmed");
+  assert.equal(deadline?.description, "20 December 2026");
+  assertEvidenceIsAccurate(result);
+});
+
+test("the unresolved text names Missing and Unclear items separately", async () => {
+  const result = await runAnalysis(
+    "Build an e-commerce website with payments. It should look modern. Finish 20 December 2026."
+  );
+  const text = result.brief.unresolvedRequirements;
+  const missing = result.requirements.filter(
+    (item) => item.classification === "Missing"
+  );
+  const unclear = result.requirements.filter(
+    (item) => item.classification === "Unclear"
+  );
+  assert.ok(missing.length > 0 && unclear.length > 0);
+  assert.ok(text.startsWith("Missing: "));
+  assert.ok(text.includes("Needs confirmation: "));
+  for (const item of missing) assert.ok(text.includes(item.title));
+  for (const item of unclear) assert.ok(text.includes(item.title));
+});

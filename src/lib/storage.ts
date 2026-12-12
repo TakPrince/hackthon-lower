@@ -4,10 +4,12 @@ import type {
   AnalysisResult,
   Brief,
   BriefDraft,
+  BriefVersion,
   DeliverableItem,
   DraftQuestion,
   SavedProject,
 } from "./types";
+import { MAX_VERSIONS, isVersion } from "./versions";
 
 const STORAGE_KEY = "briefready_projects_v2";
 const LEGACY_STORAGE_KEY = "briefready_projects_v1";
@@ -188,6 +190,13 @@ function toSavedProject(
         ? record.title
         : result.brief.title || "Untitled analysis",
     result,
+    analysisSource:
+      record.analysisSource === "model" || record.analysisSource === "rules"
+        ? record.analysisSource
+        : undefined,
+    versions: Array.isArray(record.versions)
+      ? record.versions.filter(isVersion).slice(0, MAX_VERSIONS)
+      : [],
   };
 }
 
@@ -239,7 +248,10 @@ export function getLastRequest(): string {
   return readStored(LAST_REQUEST_KEY) ?? "";
 }
 
-export function saveProject(result: AnalysisResult): SavedProject {
+export function saveProject(
+  result: AnalysisResult,
+  source?: "model" | "rules"
+): SavedProject {
   const projects = listProjects();
   const normalized = result.originalRequest.trim().toLowerCase();
   const existing = projects.find(
@@ -259,6 +271,8 @@ export function saveProject(result: AnalysisResult): SavedProject {
     title: draft.brief.title?.trim() || result.brief.title || "Untitled analysis",
     result,
     draft,
+    analysisSource: source,
+    versions: existing?.versions ?? [],
   };
 
   writeProjects([project, ...projects.filter((item) => item.id !== project.id)]);
@@ -283,6 +297,20 @@ export function updateProjectDraft(id: string, draft: BriefDraft): void {
 
   const next = [...projects];
   next[index] = updated;
+  writeProjects(next);
+  notifyProjectsChanged();
+}
+
+export function updateProjectVersions(
+  id: string,
+  versions: BriefVersion[]
+): void {
+  const projects = listProjects();
+  const index = projects.findIndex((project) => project.id === id);
+  if (index < 0) return;
+
+  const next = [...projects];
+  next[index] = { ...next[index], versions, updatedAt: new Date().toISOString() };
   writeProjects(next);
   notifyProjectsChanged();
 }

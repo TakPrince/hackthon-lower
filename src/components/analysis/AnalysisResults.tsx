@@ -1,6 +1,7 @@
 "use client";
 
-import { Pencil, RotateCcw, Check, Undo2 } from "lucide-react";
+import { useState } from "react";
+import { Pencil, RotateCcw, Check, Undo2, Share2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ import { QuestionList } from "./QuestionList";
 import { ChecklistView } from "./ChecklistView";
 import { DeliverablesChecklist } from "./DeliverablesChecklist";
 import { ExportButtons } from "./ExportButtons";
+import { VersionHistory } from "./VersionHistory";
+import { encodeShare } from "@/lib/clarification";
 import {
   addDeliverable,
   addQuestion,
@@ -24,7 +27,7 @@ import {
   toDraft,
   toggleDeliverable,
 } from "@/lib/draft";
-import type { AnalysisResult, BriefDraft } from "@/lib/types";
+import type { AnalysisResult, BriefDraft, BriefVersion } from "@/lib/types";
 
 const confidenceCopy: Record<AnalysisResult["status"], string> = {
   success: "Brief generated",
@@ -38,6 +41,12 @@ export function AnalysisResults({
   onEditingChange,
   onDraftChange,
   onReset,
+  projectId,
+  source,
+  versions,
+  onSaveVersion,
+  onApproveVersion,
+  onRestoreVersion,
 }: {
   result: AnalysisResult;
   draft: BriefDraft;
@@ -45,13 +54,41 @@ export function AnalysisResults({
   onEditingChange: (editing: boolean) => void;
   onDraftChange: (draft: BriefDraft) => void;
   onReset: () => void;
+  projectId: string;
+  source?: "model" | "rules";
+  versions: BriefVersion[];
+  onSaveVersion: () => void;
+  onApproveVersion: (versionId: string) => void;
+  onRestoreVersion: (versionId: string) => void;
 }) {
+  const [shareState, setShareState] = useState<"idle" | "copied" | "failed">(
+    "idle"
+  );
   const isSuccess = result.status === "success";
   const edited = isDraftEdited(draft, result);
   const openQuestions = draft.questions.filter((question) => !question.resolved);
   const checkedDeliverables = draft.deliverables.filter((item) => item.checked);
 
   const handleResetDraft = () => onDraftChange(toDraft(result));
+
+  const handleShare = async () => {
+    const code = encodeShare({
+      p: projectId,
+      t: draft.brief.title || result.brief.title,
+      r: result.originalRequest.slice(0, 800),
+      q: openQuestions.map((question) => ({
+        id: question.id,
+        question: question.question,
+      })),
+    });
+    const url = `${window.location.origin}/client?q=${code}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setShareState("copied");
+    } catch {
+      setShareState("failed");
+    }
+  };
 
   return (
     <div className="flex flex-col gap-8">
@@ -61,6 +98,18 @@ export function AnalysisResults({
             <Badge variant={isSuccess ? "confirmed" : "unclear"}>
               {confidenceCopy[result.status]}
             </Badge>
+            {source ? (
+              <Badge
+                variant={source === "model" ? "confirmed" : "default"}
+                title={
+                  source === "model"
+                    ? "Extracted with the NVIDIA model; quotes checked against your request"
+                    : "Extracted with the local rule engine"
+                }
+              >
+                Analysis: {source === "model" ? "model" : "rules"}
+              </Badge>
+            ) : null}
             {edited ? <Badge variant="default">Edited</Badge> : null}
             <span className="text-sm text-muted-foreground">
               Saved in this browser
@@ -79,6 +128,20 @@ export function AnalysisResults({
                 <Pencil className="h-4 w-4" aria-hidden="true" />
               )}
               {isEditing ? "Done editing" : "Edit brief"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleShare}
+              disabled={openQuestions.length === 0}
+              title="Send a link the client can answer without signing in"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              {shareState === "copied"
+                ? "Link copied"
+                : shareState === "failed"
+                  ? "Copy failed — try again"
+                  : "Share questions"}
             </Button>
             <ExportButtons result={result} draft={draft} />
           </div>
@@ -199,6 +262,14 @@ export function AnalysisResults({
       />
 
       {isSuccess ? <ChecklistView checklist={result.checklist} /> : null}
+
+      <VersionHistory
+        versions={versions}
+        draft={draft}
+        onSave={onSaveVersion}
+        onApprove={onApproveVersion}
+        onRestore={onRestoreVersion}
+      />
 
       <section
         aria-labelledby="original-heading"

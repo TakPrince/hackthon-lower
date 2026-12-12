@@ -71,6 +71,24 @@ function cleanDeadline(quote: string): string {
   return cleaned.length > 0 ? cleaned : quote;
 }
 
+/** One wording for unresolved items in both rules and model mode. */
+export function unresolvedSummary(requirements: Requirement[]): string {
+  const missing = requirements.filter(
+    (item) => item.classification === "Missing"
+  );
+  const unclear = requirements.filter(
+    (item) => item.classification === "Unclear"
+  );
+  const parts: string[] = [];
+  if (missing.length > 0) parts.push(`Missing: ${joinList(missing.map((item) => item.title))}.`);
+  if (unclear.length > 0) {
+    parts.push(`Needs confirmation: ${joinList(unclear.map((item) => item.title))}.`);
+  }
+  return parts.length > 0
+    ? parts.join(" ")
+    : "No unresolved requirements were identified in the request.";
+}
+
 /* -------------------------------------------------------------------------- */
 /* Detection rules                                                            */
 /* -------------------------------------------------------------------------- */
@@ -490,6 +508,10 @@ const VAGUE_TERMS: VagueTermRule[] = [
 const EXPLICIT_DEADLINE =
   /\b(?:by|before|due(?:\s+on)?|on|until|no\s+later\s+than)\s+((?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:,?\s*\d{4})?|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/i;
 
+// A client often writes "finish 20 December 2026" with no "by"/"on" prefix.
+const BARE_DATE =
+  /\b(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s*\d{4})?|\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:,?\s*\d{4})?|\d{4}-\d{2}-\d{2})/i;
+
 const RELATIVE_DEADLINE =
   /\b(?:in|within)\s+(?:a|an|\d+)\s+(?:day|week|month|year)s?\b|\bnext\s+(?:week|month|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\bend\s+of\s+(?:the\s+)?(?:week|month|quarter|year)\b/i;
 
@@ -806,7 +828,8 @@ export async function runAnalysis(
   }
 
   /* Deadline -------------------------------------------------------------- */
-  const explicitDeadline = findSpan(trimmed, EXPLICIT_DEADLINE);
+  const explicitDeadline =
+    findSpan(trimmed, EXPLICIT_DEADLINE) ?? findSpan(trimmed, BARE_DATE);
   const relativeDeadline = findSpan(trimmed, RELATIVE_DEADLINE);
   const vagueDeadline = findSpan(trimmed, VAGUE_DEADLINE);
 
@@ -1144,10 +1167,6 @@ export async function runAnalysis(
   const confirmed = requirements.filter(
     (item) => item.classification === "Confirmed"
   );
-  const unresolved = requirements.filter(
-    (item) => item.classification !== "Confirmed"
-  );
-
   const featureLabels = featureRequirements.map((item) => item.title);
   const deadlineRequirement = requirements.find((item) => item.kind === "deadline");
   const techRequirement = requirements.find((item) => item.kind === "technology");
@@ -1195,10 +1214,7 @@ export async function runAnalysis(
     return `${parts.join(". ")}.`;
   })();
 
-  const unresolvedRequirements =
-    unresolved.length > 0
-      ? `To be confirmed: ${joinList(unresolved.map((item) => item.title))}.`
-      : "No unresolved requirements were identified in the request.";
+  const unresolvedRequirements = unresolvedSummary(requirements);
 
   const brief: Brief = {
     title: typeLabel ?? "Project",
@@ -1222,7 +1238,9 @@ export async function runAnalysis(
 
   return {
     status: "success",
-    originalRequest: request,
+    // Offsets are computed on the trimmed text; store that same text so every
+    // slice(originalRequest, start, end) reproduces its quote.
+    originalRequest: trimmed,
     requirements,
     ambiguities,
     brief,
