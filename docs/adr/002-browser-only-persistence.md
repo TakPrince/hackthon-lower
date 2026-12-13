@@ -1,6 +1,6 @@
 # ADR 002 — Browser-only persistence
 
-**Status:** Accepted · 8 December 2026
+**Status:** Accepted, superseded in part by ADR 004 · 8 December 2026
 **Context:** Round 1 stated "Data: one pasted request, nothing stored" and listed
 saved history as out of scope.
 
@@ -21,5 +21,6 @@ The scope was extended because the product did not work as a tool without it.
 - History is per browser and per device; it does not follow the user.
 - `briefready_projects_v1` records are migrated on read and rewritten as v2, so
   existing history keeps opening.
-- This is disclosed as change #3 from the Round 1 plan. Server persistence and
-  accounts remain a Round 3 proposal.
+- This is disclosed as change #3 from the Round 1 plan. ADR 004 later adds a
+  narrow server record for share tokens and client answers; project drafts and
+  history remain browser-only, and there are still no accounts.

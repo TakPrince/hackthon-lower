@@ -1,6 +1,6 @@
-# BriefReady — Round 2 submission
+# BriefReady — Round 3 submission
 
-**Team:** Zuvaprin · **Event:** CodeElite Pune · **Deadline:** Thu 10 Dec 2026, 10:00 AM IST
+**Team:** Zuvaprin · **Event:** CodeElite Pune · **Deadline:** Wed 16 Dec 2026, 10:00 AM IST
 
 ## Links
 
@@ -8,10 +8,10 @@
 | --- | --- |
 | Working app | https://hackthon-lower.vercel.app/ |
 | Source code | https://github.com/TakPrince/hackthon-lower |
-| Round 1 deck | `ppt.pdf` (repository root, not published) |
+| Round 1 deck | kept outside the public repo (contains personal numbers) |
 
-Both links open with no sign-in (checked 8 December 2026), and the repository is
-public.
+Both links open with no sign-in (re-checked 13 December 2026), and the
+repository is public.
 
 ## What it does
 
@@ -23,14 +23,14 @@ downloads as Markdown.
 
 ## Features delivered
 
-- **Model-assisted extraction** — with `NVIDIA-API` set, the analyzer calls a
+- **Model-assisted extraction** — with `NVIDIA_API` set, the analyzer calls a
   hosted model first. Every reported quote must be an exact slice of the
   request; a bad quote is downgraded, and any error or timeout falls back to
   the rule engine. A badge shows which path produced the brief.
-- **Client clarification loop** — "Share questions" copies a link the client
-  opens without signing in. Their answers return as a link that merges into the
-  freelancer's draft, resolves the questions, and confirms linked Unclear
-  requirements.
+- **Client clarification loop** — "Share questions" copies a short opaque link
+  with no project text in it. The client answers in one click; the freelancer's
+  project page picks the answers up automatically, resolves the questions and
+  confirms linked Unclear requirements.
 - **Versioned briefs** — save a snapshot, compare it with the current draft
   field by field, mark it client-approved, or restore it.
 - **Evidence-backed analysis** — every requirement keeps the exact quote and
@@ -67,10 +67,10 @@ downloads as Markdown.
 | Framework | Next.js 16 App Router (Turbopack), React 19, TypeScript |
 | Styling | Tailwind CSS 4, small local UI primitives |
 | Analysis | Model path in `src/lib/model.ts`, rule engine in `src/lib/analysis.ts`, one shared `AnalysisResult` type |
-| API | `POST /api/analyze` with input validation, 20,000-character cap, typed error envelope |
-| Persistence | Browser `localStorage`, key `briefready_projects_v2`, v1 migration on read; version snapshots stored with each project |
-| Tests | Node test runner via `tsx` — 52 tests |
-| Model config | `NVIDIA-API` key, optional `NVIDIA_MODEL` override; no key needed to use the app |
+| API | `/api/analyze`, `/api/answers` and `/api/share`; input caps and one typed error envelope |
+| Persistence | Projects in browser `localStorage` (`briefready_projects_v2`, v1 migration) with version snapshots; share tokens and client answers in Upstash Redis when configured, process memory otherwise |
+| Tests | Node test runner via `tsx` — 58 tests |
+| Model config | `NVIDIA_API` key, optional `NVIDIA_MODEL` override; no key needed to use the app |
 | Deploy | Vercel |
 
 Key implementation decisions:
@@ -91,14 +91,18 @@ Key implementation decisions:
    reported quote in the original request, drops it and downgrades the claim if
    it is not found, and merges the rule engine's Missing items so the count
    matches the report. Any failed call falls back to the rules.
-6. **The client loop needs no backend.** Questions and answers travel in
-   base64url URL payloads with length and shape limits; nothing is uploaded.
+6. **The client loop sends only what it must.** Round 2 used base64url URL
+   payloads. Round 3 replaced that with an opaque token: the question list is
+   stored server-side for 30 days and the URL carries only 12 random
+   characters. Old `?q=` links still work. Payloads are shape-checked and
+   capped before storage.
 7. **Versions are snapshots, not logs.** Each project stores capped snapshots
    of the draft, so comparing, approving and restoring cannot change the
    generated result.
 
 Full reasoning is in `docs/adr/001-deterministic-analyzer.md`,
-`002-browser-only-persistence.md`, and `003-editable-draft.md`.
+`docs/adr/002-browser-only-persistence.md`, `docs/adr/003-editable-draft.md`,
+and `docs/adr/004-server-side-client-loop.md`.
 
 ## Changes from the Round 1 plan
 
@@ -114,7 +118,8 @@ Full reasoning is in `docs/adr/001-deterministic-analyzer.md`,
 3. **"Nothing stored" → browser-only history.** Round 1 explicitly ruled out
    saved history. Without it, a reload destroyed the user's edits and the
    editable brief had no meaning. History is now `localStorage` only: no
-   account, no backend, no server record. Server persistence stays out of scope.
+   account, no backend, no server record. Round 3 adds an optional server
+   record for share tokens and client answers only (see the improvements).
 4. **Two-pane view → single review column.** The planned side-by-side original
    request and brief did not survive mobile. The request is quoted in full above
    the brief and every item carries its own evidence, which keeps traceability
@@ -126,29 +131,37 @@ Full reasoning is in `docs/adr/001-deterministic-analyzer.md`,
 | --- | --- |
 | Round 2 requirements met | `docs/round2-acceptance.md` |
 | 10-request corpus, 95% deliverable recall, 100% quote traceability | `docs/round2-corpus.md`, `tests/corpus.test.ts` |
-| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (52), `npm run build` (5 routes) |
+| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (58), `npm run build` (7 routes) |
 | Browser checks | paste → analyze → edit → confirm → copy → download → reload → dashboard → mobile, zero console errors |
-| Round 3 browser smoke | 15/15: model badge, share link to client, answer link back, merge, version save, compare, approve, restore |
+| Round 3 browser smoke | 29/29: model badge, short token link, one-click client send, automatic merge, survival across reload, no client header, version save/compare/approve, legacy link |
 | Screenshots | `docs/screenshots/` |
 
 ## Round 3 improvements delivered
 
-The three improvements named at Round 2 are complete and live on the deployed
-link (set `NVIDIA-API` in the environment to activate the model path):
+The three improvements named at Round 2 are complete and verified on the
+production build (set `NVIDIA_API` in the environment to activate the model
+path):
 
 1. **Model-assisted extraction with the rule engine as fallback — done.**
-   `runModelAnalysis` calls the NVIDIA NIM chat API with `NVIDIA-API` set and
+   `runModelAnalysis` calls the NVIDIA NIM chat API with `NVIDIA_API` set and
    returns the same `AnalysisResult` type. `parseModelResponse` anchors every
    quote to the original request, downgrades untraceable claims, merges the
    rule engine's Missing items, and rebuilds the unresolved text so the report
    and the counts agree. Any HTTP error, timeout, or bad JSON falls back to the
    rule engine; the UI badge shows the path used.
-2. **Client clarification loop — done.** The review page shares a URL carrying
-   the open questions. The client answers on `/client` with no account, copies a
-   reply URL, and the freelancer's app merges those answers into the draft:
-   questions resolve, linked Unclear requirements become Confirmed, readiness
-   rises, and the answers appear in copy/download output. No backend or email
-   is involved.
+2. **Client clarification loop — done.** The review page shares a 12-character
+   opaque token (`/client?s=…`), not the questions themselves: the payload is
+   stored server-side for 30 days and the URL exposes no title, request, or
+   question text. The client answers on `/client` with no account and clicks a
+   single **Send answers** button; the answers post to `/api/answers`. The freelancer's project page polls that endpoint, adds
+   unseen replies to "Client responses", resolves the matching questions and
+   confirms linked requirements — no reply link to open. The client page renders
+   without the site header and ends on a Thank-you screen, with no route to the
+   freelancer's dashboard. Responses are cached with the project, so a reload
+   keeps them even if the store is restarted. Storage is Upstash Redis (Vercel
+   Marketplace; either the `KV_*` or `UPSTASH_REDIS_*` variable names) with a
+   process-local fallback for development; if the store is unreachable the
+   client can copy the link as a fallback.
 3. **Versioned briefs with review and approval — done.** Each saved project
    stores capped snapshots of the draft. "Save current version", Compare (a
    field-level before → after list), Approve, and Restore are available in the
@@ -156,16 +169,18 @@ link (set `NVIDIA-API` in the environment to activate the model path):
 
 ## Testing details
 
-- **52 automated tests** via `npm test`: analyzer, model validator, draft,
+- **58 automated tests** via `npm test`: analyzer, model validator, draft,
   clarification merge, versions, storage, export, and the 10-request corpus.
 - **Corpus:** 10 requests, 95% stated-deliverable recall (20/21), 100% evidence
   traceability — every reported quote is an exact slice of its request.
-- **Browser smoke:** 15/15 checks on the production build with headless
-  Chromium — analyze with the model badge, share questions, client answers,
-  reply link merge, version save/compare/approve, and dashboard, zero console
-  errors.
+- **Browser smoke:** 29/29 checks on the production build with headless
+  Chromium — analyze with the model badge, short opaque share token, client
+  answers sent to the API, automatic merge and resolved question on the dev
+  page, survival across a hard reload, no site header on the client page, the
+  legacy self-contained link still rendering, version save/compare/approve,
+  and dashboard, zero console errors.
 - **Types, lint, build:** `npm run typecheck`, `npm run lint` and
-  `npm run build` are clean; the build emits five routes.
+  `npm run build` are clean; the build emits seven routes.
 
 ## Product roadmap
 
@@ -193,10 +208,11 @@ reported in Round 2".
 
 ## Disclosures
 
-- **Model path (added in Round 3).** When `NVIDIA-API` is set, the request text
+- **Model path (added in Round 3).** When `NVIDIA_API` is set, the request text
   is sent to NVIDIA's hosted NIM API for extraction, as described above. With
   no key, the app stays deterministic and rule-based and sends nothing to a
-  third party. No request text is stored server-side in either mode. Round 2
+  third party. Share tokens store the question list and a short request
+  excerpt server-side for 30 days; project drafts stay in the browser. Round 2
   shipped with the rule engine only; that decision is recorded in
   `docs/adr/001-deterministic-analyzer.md`.
 - **Scaffold.** The Next.js app was started from the standard
@@ -214,9 +230,11 @@ reported in Round 2".
 - [x] Deploy to Vercel and use the live app URL.
 - [x] Make the GitHub repository public.
 - [x] Open both links with no session.
-- [ ] Set `NVIDIA-API` on Vercel to activate the Round 3 model path.
+- [x] Set `NVIDIA_API` on Vercel to activate the Round 3 model path.
 - [ ] Re-check paste → analyze → share → answer → copy on the deployed URL.
 - [ ] Update the PDF deck (not covered here).
 - [ ] Commit and push this document.
+- [ ] Redeploy with the committed changes and confirm the short link and
+      automatic answer merge on the live URL.
 - [ ] Each participant files their own entry, with their role and the part they
       built. The event rules do not accept one submission per team.

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { runAnalysis } from "@/lib/analysis";
+import { apiError } from "@/lib/api-response";
 import { MAX_REQUEST_LENGTH } from "@/lib/constants";
 import { runModelAnalysis } from "@/lib/model";
 import type { ApiResponse } from "@/lib/types";
@@ -9,26 +10,13 @@ import type { ApiResponse } from "@/lib/types";
 // A model call can take up to 18s; the default function limit can be shorter.
 export const maxDuration = 30;
 
-function errorResponse(
-  code: string,
-  message: string,
-  status: number,
-  retryable = false
-) {
-  const payload: ApiResponse = {
-    ok: false,
-    error: { code, message, retryable },
-  };
-  return NextResponse.json(payload, { status });
-}
-
 export async function POST(request: NextRequest) {
   let body: unknown;
 
   try {
     body = await request.json();
   } catch {
-    return errorResponse("INVALID_JSON", "Request body must be valid JSON.", 400);
+    return apiError("INVALID_JSON", "Request body must be valid JSON.", 400);
   }
 
   const originalRequest =
@@ -37,7 +25,7 @@ export async function POST(request: NextRequest) {
       : undefined;
 
   if (originalRequest !== undefined && typeof originalRequest !== "string") {
-    return errorResponse(
+    return apiError(
       "INVALID_INPUT",
       "originalRequest must be a string.",
       400
@@ -47,7 +35,7 @@ export async function POST(request: NextRequest) {
   const requestText = (originalRequest ?? "").trim();
 
   if (requestText.length > MAX_REQUEST_LENGTH) {
-    return errorResponse(
+    return apiError(
       "INPUT_TOO_LONG",
       `The request must be ${MAX_REQUEST_LENGTH.toLocaleString()} characters or fewer.`,
       413
@@ -66,7 +54,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(payload);
   } catch (error) {
     console.error("Analysis API error:", error);
-    return errorResponse(
+    return apiError(
       "INTERNAL_ERROR",
       "Analysis failed. Please try again.",
       500,

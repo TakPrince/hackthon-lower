@@ -5,6 +5,8 @@ project briefs. Paste a client's exact wording and it separates what is
 **confirmed**, **unclear**, and **missing**, then produces a brief, a readiness
 checklist, and prioritized clarifying questions.
 
+**Live demo:** https://hackthon-lower.vercel.app/ · **Source:** https://github.com/TakPrince/hackthon-lower
+
 Built with Next.js 16 (App Router, Turbopack, Cache Components), React 19,
 Tailwind CSS 4, and TypeScript.
 
@@ -13,9 +15,11 @@ Tailwind CSS 4, and TypeScript.
 - **Model-assisted extraction** — with an API key set, the analyzer uses a
   language model and checks every quote against the request; without one, a
   deterministic rule engine runs. A badge shows which path was used.
-- **Client question link** — share the open questions as a URL the client can
-  answer without signing in; their reply link merges the answers into the draft
-  and confirms the requirements they resolve.
+- **Client question link** — share a short, opaque link (`/client?s=…`) the
+  client can open without signing in. One **Send answers** click posts the
+  replies; the freelancer's project page picks them up automatically, resolves
+  the matching questions and confirms linked requirements. The client page has
+  no route back to the dashboard.
 - **Versioned briefs** — save snapshots, compare a saved version with the
   current draft, mark one client-approved, and restore any version.
 - **Evidence-backed requirements** — every confirmed or unclear item keeps the
@@ -53,6 +57,16 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
+### Environment
+
+All variables are optional.
+
+| Variable | Purpose |
+| --- | --- |
+| `NVIDIA_API` | Enables model-assisted extraction. Without it the rule engine runs and nothing leaves the browser. |
+| `NVIDIA_MODEL` | Overrides the default `minimaxai/minimax-m3.1-flash`. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis for shared share links and client answers. Without them, both use process memory — fine locally, not across serverless instances. |
+
 ### Scripts
 
 ```bash
@@ -62,11 +76,12 @@ npm run start      # serve the production build
 npm run lint       # ESLint
 npm run typecheck  # type check
 npm test           # analyzer, model, draft, storage, export, corpus, and review tests
+npm run check      # typecheck + lint + tests
 ```
 
 ## How the analysis works
 
-The rule engine lives in `src/lib/analysis.ts`. With `NVIDIA-API` set,
+The rule engine lives in `src/lib/analysis.ts`. With `NVIDIA_API` set,
 `src/lib/model.ts` calls a hosted model first; every reported quote must be an
 exact slice of the request, and any error or timeout falls back to the rule
 engine. No key is required to use the app. The rules then work as follows:
@@ -108,8 +123,9 @@ Set `NVIDIA_MODEL` to use a different model from the catalog.
    requirement's classification.
 5. **Copy brief** — the clipboard now holds the reviewed document, not the raw
    output. **Reset to generated** restores the original at any time.
-6. **Share questions** — send the client a link; their answers come back as a
-   link that resolves the matching questions and requirements.
+6. **Share questions** — copy a short token link; the client answers in one
+   click and the matching questions and requirements update on your project
+   page, with no link to open back.
 7. **Save a version** — snapshot the draft before sharing, then compare,
    approve, or restore versions from the Brief versions section.
 
@@ -119,9 +135,24 @@ Set `NVIDIA_MODEL` to use a different model from the catalog.
   evidence.
 - `docs/round2-corpus.md` — 10 requests through the analyzer, with recall and
   traceability results.
-- `docs/submission.md` — Round 2 write-up plus the Round 3 improvements delivered.
-- `docs/adr/` — decisions behind the analyzer, storage, and the editable draft.
+- `docs/submission.md` — Round 3 write-up, evidence, disclosures and roadmap.
+- `docs/adr/` — decisions behind the analyzer, storage, editing and the client loop.
 - `docs/screenshots/` — captured from the running app.
+
+## Screenshots
+
+| | |
+| --- | --- |
+| Paste a request | `docs/screenshots/01-paste-request.png` |
+| Generated brief | `docs/screenshots/02-generated-brief.png` |
+| Edit mode | `docs/screenshots/03-edit-mode.png` |
+| Deliverables | `docs/screenshots/04-deliverables.png` |
+| Mobile view | `docs/screenshots/05-mobile.png` |
+| Empty dashboard | `docs/screenshots/06-dashboard-empty.png` |
+| Client questions | `docs/screenshots/07-client-questions.png` |
+| Client thank-you | `docs/screenshots/08-thanks.png` |
+| Client responses on the project | `docs/screenshots/09-client-responses.png` |
+| Versions and responses | `docs/screenshots/10-versions.png` |
 
 ## How the editing model works
 
@@ -165,6 +196,26 @@ Requests are capped at 20,000 characters.
 
 `GET /api/analyze` returns a small health payload.
 
+`POST /api/answers`
+
+```json
+{ "projectId": "project_…", "answers": [{ "question": "Which pages?", "answer": "Home and Contact" }] }
+```
+
+Returns `{ "ok": true, "responses": [...] }`. `GET /api/answers?projectId=…`
+returns the stored responses. At most 20 answers per request.
+
+`POST /api/share`
+
+```json
+{ "p": "project_…", "t": "Website", "r": "Build a site", "q": [{ "i": "1", "x": "Which pages?" }] }
+```
+
+Returns `{ "ok": true, "token": "…" }`; the client link is `/client?s=<token>`.
+`GET /api/share?token=…` returns the stored question list. Shares expire after
+30 days. All three routes report failures as
+`{ "ok": false, "error": { "code", "message", "retryable" } }`.
+
 ## Project structure
 
 ```
@@ -172,27 +223,38 @@ src/
   app/
     page.tsx              Dashboard
     analyze/page.tsx      Analysis workspace
+    client/page.tsx       Client question page
     api/analyze/route.ts  Analysis API
+    api/answers/route.ts  Client answer inbox API
+    api/share/route.ts    Short-link share API
     error.tsx             Error boundary
     not-found.tsx         404 page
   components/
-    analysis/             Workspace, results, brief editor, deliverables, questions
+    analysis/             Workspace, results, editor, questions, responses, versions
     dashboard/            Recent projects
     layout/               App shell and header
     ui/                   Button, badge, textarea primitives
   lib/
     analysis.ts           Deterministic analysis engine
+    model.ts              NVIDIA NIM adapter with quote validation
+    clarification.ts      Share/answer encoding and draft merge
+    client-store.ts       Shared store for answers and share tokens
+    api-response.ts       Common API error shape
+    constants.ts          Shared limits
     draft.ts              Editable draft: confirmation, readiness, checklist
     export.ts             Markdown serialization (generated or draft)
     storage.ts            localStorage project history (v2 with v1 migration)
+    versions.ts           Version snapshots, compare and approval
     types.ts              Shared API and domain types
 ```
 
 ## Notes and limitations
 
-- The engine is rule-based, so it is intentionally conservative: it prefers
-  asking a question over guessing. This is a deliberate change from the Round 1
-  plan (see `docs/adr/001-deterministic-analyzer.md`).
-- History is stored per browser only. There is no account or server database.
+- Without an API key the engine is rule-based and intentionally conservative:
+  it prefers asking a question over guessing. With `NVIDIA_API` set the model
+  runs first, and every quote is checked against the request before it is used.
+- Projects live in this browser's `localStorage`; there is no account. Share
+  tokens and client answers are the only server-side records, kept in Upstash
+  Redis when configured and in process memory otherwise.
 - Requirements can be edited but not added or reordered yet.
 - Analyses are deterministic and can be reproduced exactly for a given input.

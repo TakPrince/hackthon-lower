@@ -7,18 +7,30 @@ import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AnalysisResults } from "./AnalysisResults";
-import { applyClientAnswers, decodeAnswers } from "@/lib/clarification";
+import {
+  answersByQuestionText,
+  applyClientAnswers,
+  createClientResponse,
+  decodeAnswers,
+  remapAnswers,
+} from "@/lib/clarification";
 import { MAX_REQUEST_LENGTH } from "@/lib/constants";
 import {
   getLastRequest,
   getProject,
   saveProject,
   updateProjectDraft,
+  updateProjectResponses,
   updateProjectVersions,
 } from "@/lib/storage";
 import { approveVersion, createVersion, restoreVersion } from "@/lib/versions";
 import { useHydrated } from "@/lib/use-hydrated";
-import type { ApiResponse, BriefDraft, SavedProject } from "@/lib/types";
+import type {
+  ApiResponse,
+  BriefDraft,
+  ClientResponse,
+  SavedProject,
+} from "@/lib/types";
 
 const samples = [
   {
@@ -65,12 +77,22 @@ function loadInitialState(
       };
     }
     if (saved) {
-      const draft = applyClientAnswers(saved.draft, answers.a);
+      const map = remapAnswers(answers.a, saved.draft);
+      const draft = applyClientAnswers(saved.draft, map);
       updateProjectDraft(saved.id, draft);
+
+      const response = createClientResponse(map, saved.draft);
+      const responses = [...(saved.responses ?? []), response];
+      updateProjectResponses(saved.id, responses);
+
       const count = Object.keys(answers.a).length;
       return {
         request: saved.originalRequest,
-        project: { ...saved, draft },
+        project: {
+          ...saved,
+          draft,
+          responses,
+        },
         answerNotice: `${count} client answer${count === 1 ? "" : "s"} applied to this brief.`,
       };
     }
@@ -145,6 +167,7 @@ function Workspace({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const saveTimer = useRef<number | null>(null);
   const pendingDraft = useRef<{ id: string; draft: BriefDraft } | null>(null);
+  const projectRef = useRef(project);
 
   const flushDraft = useCallback(() => {
     if (saveTimer.current !== null) {
@@ -159,6 +182,73 @@ function Workspace({
   }, []);
 
   useEffect(() => flushDraft, [flushDraft]);
+
+  useEffect(() => {
+    projectRef.current = project;
+  }, [project]);
+
+  const currentProjectId = project?.id;
+
+  // Pull client answers from the API into this brief without a reply link.
+  useEffect(() => {
+    if (!currentProjectId) return;
+    const projectId = currentProjectId;
+    let active = true;
+
+    const sync = async () => {
+      flushDraft();
+      try {
+        const response = await fetch(
+          `/api/answers?projectId=${encodeURIComponent(projectId)}`
+        );
+        if (!response.ok) return;
+        const data = (await response.json()) as {
+          ok: boolean;
+          responses?: ClientResponse[];
+        };
+        const current = projectRef.current;
+        if (
+          !active ||
+          !data.ok ||
+          !Array.isArray(data.responses) ||
+          !current ||
+          current.id !== projectId
+        ) {
+          return;
+        }
+
+        const seen = new Set((current.responses ?? []).map((item) => item.id));
+        const fresh = data.responses.filter((item) => !seen.has(item.id));
+        if (fresh.length === 0) return;
+
+        let draft = current.draft;
+        for (const item of fresh) {
+          draft = applyClientAnswers(
+            draft,
+            answersByQuestionText(draft, item.answers)
+          );
+        }
+        const responses = [...(current.responses ?? []), ...fresh];
+        updateProjectResponses(projectId, responses);
+        updateProjectDraft(projectId, draft);
+        setProject({ ...current, draft, responses, updatedAt: draft.updatedAt });
+      } catch {
+        // Polling retries on the next tick; the brief is left untouched.
+      }
+    };
+
+    void sync();
+    const timer = window.setInterval(sync, 15_000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void sync();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [currentProjectId, flushDraft]);
 
   const handleDraftChange = (next: BriefDraft) => {
     setProject((current) =>
@@ -317,6 +407,7 @@ function Workspace({
           projectId={project.id}
           source={project.analysisSource}
           versions={project.versions ?? []}
+          responses={project.responses ?? []}
           onSaveVersion={handleSaveVersion}
           onApproveVersion={handleApproveVersion}
           onRestoreVersion={handleRestoreVersion}

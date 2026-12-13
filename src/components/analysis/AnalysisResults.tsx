@@ -14,6 +14,7 @@ import { ChecklistView } from "./ChecklistView";
 import { DeliverablesChecklist } from "./DeliverablesChecklist";
 import { ExportButtons } from "./ExportButtons";
 import { VersionHistory } from "./VersionHistory";
+import { ClientResponses } from "./ClientResponses";
 import { encodeShare } from "@/lib/clarification";
 import {
   addDeliverable,
@@ -27,7 +28,12 @@ import {
   toDraft,
   toggleDeliverable,
 } from "@/lib/draft";
-import type { AnalysisResult, BriefDraft, BriefVersion } from "@/lib/types";
+import type {
+  AnalysisResult,
+  BriefDraft,
+  BriefVersion,
+  ClientResponse,
+} from "@/lib/types";
 
 const confidenceCopy: Record<AnalysisResult["status"], string> = {
   success: "Brief generated",
@@ -44,6 +50,7 @@ export function AnalysisResults({
   projectId,
   source,
   versions,
+  responses,
   onSaveVersion,
   onApproveVersion,
   onRestoreVersion,
@@ -57,13 +64,14 @@ export function AnalysisResults({
   projectId: string;
   source?: "model" | "rules";
   versions: BriefVersion[];
+  responses: ClientResponse[];
   onSaveVersion: () => void;
   onApproveVersion: (versionId: string) => void;
   onRestoreVersion: (versionId: string) => void;
 }) {
-  const [shareState, setShareState] = useState<"idle" | "copied" | "failed">(
-    "idle"
-  );
+  const [shareState, setShareState] = useState<
+    "idle" | "sharing" | "copied" | "failed"
+  >("idle");
   const isSuccess = result.status === "success";
   const edited = isDraftEdited(draft, result);
   const openQuestions = draft.questions.filter((question) => !question.resolved);
@@ -72,21 +80,39 @@ export function AnalysisResults({
   const handleResetDraft = () => onDraftChange(toDraft(result));
 
   const handleShare = async () => {
-    const code = encodeShare({
+    const share = {
       p: projectId,
       t: draft.brief.title || result.brief.title,
-      r: result.originalRequest.slice(0, 800),
-      q: openQuestions.map((question) => ({
-        id: question.id,
+      r: result.originalRequest.slice(0, 300),
+      q: openQuestions.map((question, index) => ({
+        id: String(index + 1),
         question: question.question,
       })),
-    });
-    const url = `${window.location.origin}/client?q=${code}`;
+    };
+    let url: string;
+    setShareState("sharing");
+    try {
+      const response = await fetch("/api/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...share,
+          q: share.q.map(({ id, question }) => ({ i: id, x: question })),
+        }),
+      });
+      const data = (await response.json()) as { ok: boolean; token?: string };
+      if (!response.ok || !data.ok || !data.token) {
+        throw new Error("share store unavailable");
+      }
+      url = `${window.location.origin}/client?s=${data.token}`;
+    } catch {
+      // Store down: keep the self-contained link so sharing always works.
+      url = `${window.location.origin}/client?q=${encodeShare(share)}`;
+    }
     try {
       await navigator.clipboard.writeText(url);
       setShareState("copied");
     } catch {
-      // No clipboard permission: still let the user take the link.
       setShareState("failed");
       window.prompt("Copy this question link", url);
     }
@@ -135,15 +161,17 @@ export function AnalysisResults({
               variant="secondary"
               size="sm"
               onClick={handleShare}
-              disabled={openQuestions.length === 0}
+              disabled={openQuestions.length === 0 || shareState === "sharing"}
               title="Send a link the client can answer without signing in"
             >
               <Share2 className="h-4 w-4" aria-hidden="true" />
-              {shareState === "copied"
-                ? "Link copied"
-                : shareState === "failed"
-                  ? "Copy failed — try again"
-                  : "Share questions"}
+              {shareState === "sharing"
+                ? "Creating link…"
+                : shareState === "copied"
+                  ? "Link copied"
+                  : shareState === "failed"
+                    ? "Copy failed — try again"
+                    : "Share questions"}
             </Button>
             <ExportButtons result={result} draft={draft} />
           </div>
@@ -272,6 +300,8 @@ export function AnalysisResults({
         onApprove={onApproveVersion}
         onRestore={onRestoreVersion}
       />
+
+      <ClientResponses responses={responses} />
 
       <section
         aria-labelledby="original-heading"

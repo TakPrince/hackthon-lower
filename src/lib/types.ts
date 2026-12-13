@@ -109,6 +109,13 @@ export interface BriefDraft {
   updatedAt: string;
 }
 
+/** One delivered client reply, kept on the project for the freelancer. */
+export interface ClientResponse {
+  id: string;
+  receivedAt: string;
+  answers: Array<{ question: string; answer: string }>;
+}
+
 /** A saved snapshot of an editable brief, with whether the client approved it. */
 export interface BriefVersion {
   id: string;
@@ -129,6 +136,7 @@ export interface SavedProject {
   draft: BriefDraft;
   analysisSource?: "model" | "rules";
   versions?: BriefVersion[];
+  responses?: ClientResponse[];
 }
 
 export interface ApiError {

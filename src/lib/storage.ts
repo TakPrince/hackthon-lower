@@ -1,3 +1,4 @@
+import { MAX_RESPONSES } from "./constants";
 import { toDraft } from "./draft";
 import { createId } from "./utils";
 import type {
@@ -5,6 +6,7 @@ import type {
   Brief,
   BriefDraft,
   BriefVersion,
+  ClientResponse,
   DeliverableItem,
   DraftQuestion,
   SavedProject,
@@ -118,6 +120,22 @@ function isDeliverableItem(value: unknown): boolean {
   );
 }
 
+function isClientResponse(value: unknown): value is ClientResponse {
+  const item = asRecord(value);
+  return (
+    typeof item.id === "string" &&
+    typeof item.receivedAt === "string" &&
+    Array.isArray(item.answers) &&
+    item.answers.every(
+      (a) =>
+        typeof a === "object" &&
+        a !== null &&
+        typeof (a as Record<string, unknown>).question === "string" &&
+        typeof (a as Record<string, unknown>).answer === "string"
+    )
+  );
+}
+
 function isDraft(value: unknown): value is BriefDraft {
   const draft = asRecord(value);
   return (
@@ -196,6 +214,9 @@ function toSavedProject(
         : undefined,
     versions: Array.isArray(record.versions)
       ? record.versions.filter(isVersion).slice(0, MAX_VERSIONS)
+      : [],
+    responses: Array.isArray(record.responses)
+      ? record.responses.filter(isClientResponse).slice(0, MAX_RESPONSES)
       : [],
   };
 }
@@ -311,6 +332,24 @@ export function updateProjectVersions(
 
   const next = [...projects];
   next[index] = { ...next[index], versions, updatedAt: new Date().toISOString() };
+  writeProjects(next);
+  notifyProjectsChanged();
+}
+
+export function updateProjectResponses(
+  id: string,
+  responses: ClientResponse[]
+): void {
+  const projects = listProjects();
+  const index = projects.findIndex((project) => project.id === id);
+  if (index < 0) return;
+
+  const next = [...projects];
+  next[index] = {
+    ...next[index],
+    responses,
+    updatedAt: new Date().toISOString(),
+  };
   writeProjects(next);
   notifyProjectsChanged();
 }
