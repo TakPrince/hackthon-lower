@@ -17,10 +17,10 @@ is stored under `briefready:share:<token>` with a 30-day expiry. `GET
 to `POST /api/answers`, keyed by project id; the freelancer's page polls
 `GET /api/answers` and merges new replies into the draft.
 
-Storage is Upstash Redis when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are set
-(the `UPSTASH_REDIS_REST_*` names also work). Otherwise both stores use a
-process-local map. If the share API cannot be reached, the button falls back to
-the old self-contained `?q=` link, which old links still use.
+Storage uses Upstash Redis when `KV_REST_API_URL` and `KV_REST_API_TOKEN` are
+set (the `UPSTASH_REDIS_REST_*` names also work). If the share API cannot be
+reached, the button falls back to the old self-contained `?q=` link, which old
+links still use.
 
 ## Why
 
@@ -42,10 +42,6 @@ the old self-contained `?q=` link, which old links still use.
 - The token is a bearer credential: anyone holding the link can read the
   questions and post answers. There is no login, by design for a hackathon
   demo.
-- Shared storage is required for reliability across serverless instances. With
-  only the process-local fallback, a token written on one instance may be
-  missing on another, and answers may not reach the freelancer. Configure the
-  KV variables before a public demo.
 - Project drafts, versions and history stay in the browser's `localStorage`.
   Only share payloads and client answers exist server-side, which supersedes
   the "no server record" statement in ADR 002.

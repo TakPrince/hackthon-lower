@@ -69,8 +69,8 @@ downloads as Markdown.
 | Styling | Tailwind CSS 4, small local UI primitives |
 | Analysis | Model path in `src/lib/model.ts`, rule engine in `src/lib/analysis.ts`, one shared `AnalysisResult` type |
 | API | `/api/analyze`, `/api/answers` and `/api/share`; input caps and one typed error envelope |
-| Persistence | Projects in browser `localStorage` (`briefready_projects_v2`, v1 migration) with version snapshots; share tokens and client answers in Upstash Redis when configured, process memory otherwise |
-| Tests | Node test runner via `tsx` — 68 tests |
+| Persistence | Projects in browser `localStorage` (`briefready_projects_v2`, v1 migration) with version snapshots; share tokens and client answers stored server-side |
+| Tests | Node test runner via `tsx` — 71 tests |
 | Model config | `NVIDIA_API` key, optional `NVIDIA_MODEL` override; no key needed to use the app |
 | Deploy | Vercel |
 
@@ -132,7 +132,7 @@ and `docs/adr/004-server-side-client-loop.md`.
 | --- | --- |
 | Round 2 requirements met | `docs/round2-acceptance.md` |
 | 10-request corpus, 95% deliverable recall, 100% quote traceability | `docs/round2-corpus.md`, `tests/corpus.test.ts` |
-| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (68), `npm run build` (7 routes) |
+| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (71), `npm run build` (7 routes) |
 | Browser checks | paste → analyze → edit → confirm → copy → download → reload → dashboard → mobile, zero console errors |
 | Round 3 browser smoke | 32/32: model badge, short token link, one-click client send with note, automatic merge, note visible on the dev page and after reload, no client header, version save/compare/approve, legacy link |
 | Screenshots | `docs/screenshots/` |
@@ -159,10 +159,8 @@ path):
    confirms linked requirements — no reply link to open. The client page renders
    without the site header and ends on a Thank-you screen, with no route to the
    freelancer's dashboard. Responses are cached with the project, so a reload
-   keeps them even if the store is restarted. Storage is Upstash Redis (Vercel
-   Marketplace; either the `KV_*` or `UPSTASH_REDIS_*` variable names) with a
-   process-local fallback for development; if the store is unreachable the
-   client can copy the link as a fallback.
+   keeps them even if the store is restarted. Storage uses Upstash Redis (Vercel
+   Marketplace; either the `KV_*` or `UPSTASH_REDIS_*` variable names).
 3. **Versioned briefs with review and approval — done.** Each saved project
    stores capped snapshots of the draft. "Save current version", Compare (a
    field-level before → after list), Approve, and Restore are available in the
@@ -184,7 +182,7 @@ The three improvements named at Round 3 are all shipped:
 
 ## Testing details
 
-- **68 automated tests** via `npm test`: analyzer, model validator, draft,
+- **71 automated tests** via `npm test`: analyzer, model validator, draft,
   clarification merge, versions, storage, export, and the 10-request corpus.
 - **Corpus:** 10 requests, 95% stated-deliverable recall (20/21), 100% evidence
   traceability — every reported quote is an exact slice of its request.
@@ -249,5 +247,4 @@ reported in Round 2".
 - [ ] Commit and push this document.
 - [ ] Redeploy with the committed changes and confirm the short link and
       automatic answer merge on the live URL.
-- [ ] Each participant files their own entry, with their role and the part they
-      built. The event rules do not accept one submission per team.
+- [ ] Team leader submits once — one entry for the whole team.

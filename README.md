@@ -1,5 +1,8 @@
 # BriefReady
 
+[![Live demo](https://img.shields.io/badge/Live-demo-brightgreen)](https://hackthon-lower.vercel.app/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 BriefReady turns incomplete project requests into structured, evidence-based
 project briefs. Paste a client's exact wording and it separates what is
 **confirmed**, **unclear**, and **missing**, then produces a brief, a readiness
@@ -9,6 +12,14 @@ checklist, and prioritized clarifying questions.
 
 Built with Next.js 16 (App Router, Turbopack, Cache Components), React 19,
 Tailwind CSS 4, and TypeScript.
+
+![BriefReady generated brief with readiness score and structured sections](docs/screenshots/02-generated-brief.png)
+
+## How it works
+
+1. **Paste** the client's request exactly as received.
+2. **Analyze** to get a structured brief with quotes, gaps and questions.
+3. **Share** a short link; the client's answers and note update the brief automatically.
 
 ## Features
 
@@ -67,7 +78,7 @@ All variables are optional.
 | --- | --- |
 | `NVIDIA_API` | Enables model-assisted extraction. Without it the rule engine runs and nothing leaves the browser. |
 | `NVIDIA_MODEL` | Overrides the default `minimaxai/minimax-m3.1-flash`. |
-| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis for shared share links and client answers. Without them, both use process memory — fine locally, not across serverless instances. |
+| `KV_REST_API_URL`, `KV_REST_API_TOKEN` | Upstash Redis for shared share links and client answers. |
 
 ### Scripts
 
@@ -156,18 +167,35 @@ Set `NVIDIA_MODEL` to use a different model from the catalog.
 
 ## Screenshots
 
-| | |
-| --- | --- |
-| Paste a request | `docs/screenshots/01-paste-request.png` |
-| Generated brief | `docs/screenshots/02-generated-brief.png` |
-| Edit mode | `docs/screenshots/03-edit-mode.png` |
-| Deliverables | `docs/screenshots/04-deliverables.png` |
-| Mobile view | `docs/screenshots/05-mobile.png` |
-| Empty dashboard | `docs/screenshots/06-dashboard-empty.png` |
-| Client questions | `docs/screenshots/07-client-questions.png` |
-| Client thank-you | `docs/screenshots/08-thanks.png` |
-| Client responses on the project | `docs/screenshots/09-client-responses.png` |
-| Versions and responses | `docs/screenshots/10-versions.png` |
+### Start here
+
+<p>
+<img src="docs/screenshots/01-paste-request.png" alt="Paste the client request" width="49%">
+<img src="docs/screenshots/06-dashboard-empty.png" alt="Empty project dashboard" width="49%">
+</p>
+
+### Build and edit the brief
+
+<p>
+<img src="docs/screenshots/03-edit-mode.png" alt="Editing the brief" width="49%">
+<img src="docs/screenshots/04-deliverables.png" alt="Deliverables checklist" width="49%">
+</p>
+
+<p align="center">
+<img src="docs/screenshots/05-mobile.png" alt="Mobile layout of the brief" width="40%">
+</p>
+
+### Client clarification loop
+
+<p>
+<img src="docs/screenshots/07-client-questions.png" alt="Questions and notes shown to the client" width="49%">
+<img src="docs/screenshots/09-client-responses.png" alt="Client answers and note on the project page" width="49%">
+</p>
+
+<p>
+<img src="docs/screenshots/08-thanks.png" alt="Client thank-you screen" width="49%">
+<img src="docs/screenshots/10-versions.png" alt="Saved versions and client approval" width="49%">
+</p>
 
 ## How the editing model works
 
@@ -180,57 +208,6 @@ Set `NVIDIA_MODEL` to use a different model from the catalog.
 - Evidence quotes are copied from the request and are never editable.
 - `resultToMarkdown(result, draft)` serialises the draft, so copy and download
   always match what is on screen.
-
-## API
-
-`POST /api/analyze`
-
-```json
-{ "originalRequest": "Build a modern website quickly." }
-```
-
-Response:
-
-```json
-{
-  "ok": true,
-  "result": {
-    "status": "success",
-    "originalRequest": "...",
-    "requirements": [],
-    "ambiguities": [],
-    "brief": {},
-    "checklist": [],
-    "questions": []
-  }
-}
-```
-
-Errors use `{ "ok": false, "error": { "code", "message", "retryable" } }`.
-Requests are capped at 20,000 characters.
-
-`GET /api/analyze` returns a small health payload.
-
-`POST /api/answers`
-
-```json
-{ "projectId": "project_…", "answers": [{ "question": "Which pages?", "answer": "Home and Contact" }], "note": "Optional extra context" }
-```
-
-Returns `{ "ok": true, "responses": [...] }`. `GET /api/answers?projectId=…`
-returns the stored responses. At most 20 answers per request; `note` is
-optional and may be sent on its own with an empty `answers` array.
-
-`POST /api/share`
-
-```json
-{ "p": "project_…", "t": "Website", "r": "Build a site", "q": [{ "i": "1", "x": "Which pages?" }] }
-```
-
-Returns `{ "ok": true, "token": "…" }`; the client link is `/client?s=<token>`.
-`GET /api/share?token=…` returns the stored question list. Shares expire after
-30 days. All three routes report failures as
-`{ "ok": false, "error": { "code", "message", "retryable" } }`.
 
 ## Project structure
 
@@ -270,8 +247,7 @@ src/
   it prefers asking a question over guessing. With `NVIDIA_API` set the model
   runs first, and every quote is checked against the request before it is used.
 - Projects live in this browser's `localStorage`; there is no account. Share
-  tokens and client answers are the only server-side records, kept in Upstash
-  Redis when configured and in process memory otherwise.
+  tokens and client answers are the only server-side records.
 - Contradictions and unrecognised scope are flagged by simple rules: an excluded
   feature, two conflicting page counts, and up to three requirement-shaped
   clauses the rules did not match. This is not a language-model judgement.
