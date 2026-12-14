@@ -17,6 +17,7 @@ const kindLabels: Record<string, string> = {
   deadline: "Timeline",
   pages: "Pages",
   feature: "Feature",
+  scope: "Scope check",
   technology: "Technology",
   dependency: "Dependency",
   constraint: "Constraint",

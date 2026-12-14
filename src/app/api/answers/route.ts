@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 
 import { apiError } from "@/lib/api-response";
 import { addResponse, getResponses } from "@/lib/client-store";
+import { MAX_NOTE_LENGTH } from "@/lib/constants";
 import { createId } from "@/lib/utils";
 
 const MAX_PROJECT_ID = 200;
@@ -33,20 +34,29 @@ export async function POST(request: NextRequest) {
   if (!projectId || projectId.length > MAX_PROJECT_ID) {
     return apiError("INVALID_PROJECT", "A valid project id is required.", 400);
   }
-  if (!Array.isArray(record.answers) || record.answers.length === 0 || record.answers.length > MAX_ANSWERS) {
-    return apiError("INVALID_ANSWERS", "Send between 1 and 20 answers.", 400);
+  const answers = Array.isArray(record.answers) ? record.answers : null;
+  const note =
+    typeof record.note === "string"
+      ? record.note.trim().slice(0, MAX_NOTE_LENGTH)
+      : "";
+  if (!answers || answers.length > MAX_ANSWERS) {
+    return apiError("INVALID_ANSWERS", "Send at most 20 answers.", 400);
   }
-  if (!record.answers.every(isAnswerItem)) {
+  if (!answers.every(isAnswerItem)) {
     return apiError("INVALID_ANSWERS", "Each answer needs question and answer text.", 400);
+  }
+  if (answers.length === 0 && !note) {
+    return apiError("INVALID_ANSWERS", "Send at least one answer or a note.", 400);
   }
 
   const response = {
     id: createId("response"),
     receivedAt: new Date().toISOString(),
-    answers: (record.answers as Array<{ question: string; answer: string }>).map((a) => ({
+    answers: (answers as Array<{ question: string; answer: string }>).map((a) => ({
       question: a.question.slice(0, MAX_TEXT),
       answer: a.answer.slice(0, MAX_TEXT),
     })),
+    ...(note ? { note } : {}),
   };
 
   try {

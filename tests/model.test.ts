@@ -185,3 +185,34 @@ test("model questions link to model requirements by title and malformed output i
   assert.equal(parseModelResponse("not json", REQUEST, await base()), null);
   assert.equal(parseModelResponse([], REQUEST, await base()), null);
 });
+
+test("rule-based scope conflicts survive the model path with their question", async () => {
+  const request =
+    "Build a simple e-commerce site with no shopping cart, but customers must be able to buy products with a cart by Friday.";
+  const result = parseModelResponse(
+    {
+      requirements: [
+        {
+          title: "E-commerce Website",
+          kind: "project_type",
+          classification: "Confirmed",
+          description: "An online store.",
+          quote: "e-commerce site",
+        },
+      ],
+      brief: {},
+      questions: [],
+    },
+    request,
+    await runAnalysis(request)
+  );
+
+  assert.ok(result);
+  const conflict = result?.requirements.find((item) =>
+    item.title.startsWith("Conflicting scope: Shopping cart")
+  );
+  assert.equal(conflict?.classification, "Unclear");
+  assert.ok(
+    result?.questions.some((q) => q.relatedRequirementIds.includes(conflict?.id ?? ""))
+  );
+});

@@ -18,8 +18,10 @@ Tailwind CSS 4, and TypeScript.
 - **Client question link** — share a short, opaque link (`/client?s=…`) the
   client can open without signing in. One **Send answers** click posts the
   replies; the freelancer's project page picks them up automatically, resolves
-  the matching questions and confirms linked requirements. The client page has
-  no route back to the dashboard.
+  the matching questions and confirms linked requirements. The client can also
+  add an optional note in the same box; note and answers arrive together and
+  show in the project's "Client responses". The client page has no route back
+  to the dashboard.
 - **Versioned briefs** — save snapshots, compare a saved version with the
   current draft, mark one client-approved, and restore any version.
 - **Evidence-backed requirements** — every confirmed or unclear item keeps the
@@ -78,6 +80,19 @@ npm run typecheck  # type check
 npm test           # analyzer, model, draft, storage, export, corpus, and review tests
 npm run check      # typecheck + lint + tests
 ```
+
+## Code standards
+
+- Detection rules live in `src/lib/analysis.ts`; `src/lib/model.ts` stays a
+  validator that never trusts an unquoted model claim.
+- API routes return one error shape from `src/lib/api-response.ts`; shared
+  limits and patterns live in `src/lib/constants.ts`.
+- Reuse existing helpers (`findSpan`, `findAllSpans`, `apiError`, `addResponse`)
+  before adding new ones; keep pure logic in `lib`, requests in `app/api`,
+  rendering in `components`.
+- Run `npm run check` before committing. Fix warnings, do not suppress them.
+- Comment only why a line exists. No unrelated reformatting and no new
+  dependency for a few lines of code.
 
 ## How the analysis works
 
@@ -199,11 +214,12 @@ Requests are capped at 20,000 characters.
 `POST /api/answers`
 
 ```json
-{ "projectId": "project_…", "answers": [{ "question": "Which pages?", "answer": "Home and Contact" }] }
+{ "projectId": "project_…", "answers": [{ "question": "Which pages?", "answer": "Home and Contact" }], "note": "Optional extra context" }
 ```
 
 Returns `{ "ok": true, "responses": [...] }`. `GET /api/answers?projectId=…`
-returns the stored responses. At most 20 answers per request.
+returns the stored responses. At most 20 answers per request; `note` is
+optional and may be sent on its own with an empty `answers` array.
 
 `POST /api/share`
 
@@ -256,5 +272,8 @@ src/
 - Projects live in this browser's `localStorage`; there is no account. Share
   tokens and client answers are the only server-side records, kept in Upstash
   Redis when configured and in process memory otherwise.
+- Contradictions and unrecognised scope are flagged by simple rules: an excluded
+  feature, two conflicting page counts, and up to three requirement-shaped
+  clauses the rules did not match. This is not a language-model judgement.
 - Requirements can be edited but not added or reordered yet.
 - Analyses are deterministic and can be reproduced exactly for a given input.

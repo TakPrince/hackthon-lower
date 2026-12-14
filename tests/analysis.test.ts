@@ -202,3 +202,100 @@ test("the unresolved text names Missing and Unclear items separately", async () 
   for (const item of missing) assert.ok(text.includes(item.title));
   for (const item of unclear) assert.ok(text.includes(item.title));
 });
+
+test("a feature that is only excluded is not reported as Confirmed", async () => {
+  const result = await runAnalysis(
+    "Create a website with no shopping cart, but users can browse products."
+  );
+  const cart = result.requirements.find((item) => item.title === "Shopping cart");
+  assert.equal(cart?.classification, "Unclear");
+  assert.match(cart?.clarificationNeeded ?? "", /included or left out/i);
+  const question = result.questions.find((item) =>
+    item.relatedRequirementIds.includes(cart?.id ?? "")
+  );
+  assert.ok(question, "the excluded feature must produce a client question");
+  assert.match(question.question, /included or left out/i);
+  assertEvidenceIsAccurate(result);
+});
+
+test("a contradiction on the next sentence is reported as a conflict", async () => {
+  const result = await runAnalysis("Build a site without login. Login is required.");
+  assert.ok(
+    result.requirements.some((item) => item.title === "Conflicting scope: User login")
+  );
+  assert.equal(
+    result.requirements.find((item) => item.title === "User login")?.classification,
+    "Confirmed"
+  );
+  assertEvidenceIsAccurate(result);
+});
+
+test("the checklist does not call unrecognised scope complete", async () => {
+  const result = await runAnalysis(
+    "Create an e-commerce website with product search. Also add an AI recommendation engine for shoppers."
+  );
+  const row = result.checklist.find(
+    (item) => item.title === "Scope and deliverables defined"
+  );
+  assert.equal(row?.status, "needs_confirmation");
+  assert.equal(row?.classification, "Unclear");
+});
+
+test("a feature both excluded and required is flagged with both quotes", async () => {
+  const result = await runAnalysis(
+    "Build a simple e-commerce site with no shopping cart, but customers must be able to buy products with a cart by Friday."
+  );
+  const conflict = result.requirements.find((item) =>
+    item.title.startsWith("Conflicting scope: Shopping cart")
+  );
+  assert.equal(conflict?.classification, "Unclear");
+  assert.equal(conflict?.evidence.length, 2);
+  assert.ok(result.questions.some((q) => q.relatedRequirementIds.includes(conflict?.id ?? "")));
+  assertEvidenceIsAccurate(result);
+});
+
+test("two different page counts are reported as a conflict", async () => {
+  const result = await runAnalysis(
+    "Build a 5-page website for a client, and also deliver a 3-page version by Friday."
+  );
+  const conflict = result.requirements.find(
+    (item) => item.title === "Conflicting scope: Pages"
+  );
+  assert.equal(conflict?.classification, "Unclear");
+  assert.equal(conflict?.evidence.length, 2);
+  assertEvidenceIsAccurate(result);
+});
+
+test("an unrecognised scope clause is quoted and asked about, not dropped", async () => {
+  const result = await runAnalysis(
+    "Create an e-commerce website with product search. Also add an AI recommendation engine for shoppers."
+  );
+  const scope = result.requirements.find((item) =>
+    item.title.startsWith("Unrecognised scope:")
+  );
+  assert.equal(scope?.classification, "Unclear");
+  assert.match(scope?.evidence[0]?.quote ?? "", /AI recommendation engine/);
+  assert.ok(result.questions.some((q) => q.relatedRequirementIds.includes(scope?.id ?? "")));
+  assertEvidenceIsAccurate(result);
+});
+
+test("a vague design clause already covered by a rule is not re-flagged as new scope", async () => {
+  const result = await runAnalysis(
+    "Create an e-commerce website with product search. The design should be simple."
+  );
+  assert.equal(
+    result.requirements.some((item) => item.title.startsWith("Unrecognised scope:")),
+    false
+  );
+});
+
+test("unrecognised scope is capped at three items", async () => {
+  const result = await runAnalysis(
+    "Build a website. Add an AI chatbot. Add a loyalty programme. Add a video portal. Add a voicemail system."
+  );
+  assert.equal(
+    result.requirements.filter((item) => item.title.startsWith("Unrecognised scope:")).length,
+    3
+  );
+  assertEvidenceIsAccurate(result);
+});

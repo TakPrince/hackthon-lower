@@ -1,3 +1,4 @@
+import { MAX_NOTE_LENGTH } from "./constants";
 import { createId } from "./utils";
 import type { BriefDraft, ClientResponse } from "./types";
 
@@ -11,6 +12,7 @@ export interface SharedQuestions {
 export interface ClientAnswers {
   p: string;
   a: Record<string, string>;
+  n?: string;
 }
 
 type RecordValue = Record<string, unknown>;
@@ -30,7 +32,8 @@ function encode(value: unknown): string {
 }
 
 function decode(value: string | null): unknown | null {
-  if (!value || value.length > 12_000) return null;
+  // Room for 20 answers plus a note in the copy-link fallback.
+  if (!value || value.length > 24_000) return null;
   try {
     const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
     const binary = atob(base64);
@@ -114,18 +117,24 @@ export function decodeAnswers(value: string | null): ClientAnswers | null {
       answers[id] = answer.slice(0, 4000);
     }
   }
-  return { p: record.p, a: answers };
+  const note =
+    typeof record.n === "string"
+      ? record.n.trim().slice(0, MAX_NOTE_LENGTH)
+      : "";
+  return { p: record.p, a: answers, ...(note ? { n: note } : {}) };
 }
 
 /** Builds a ClientResponse from short-answer keys remapped to draft ids. */
 export function createClientResponse(
   answers: Record<string, string>,
-  draft: BriefDraft
+  draft: BriefDraft,
+  note = ""
 ): ClientResponse {
   const mapped = remapAnswers(answers, draft);
   const answered = Object.entries(mapped).filter(
     (entry) => entry[1].trim().length > 0
   );
+  const cleanNote = note.trim().slice(0, MAX_NOTE_LENGTH);
   return {
     id: createId("response"),
     receivedAt: new Date().toISOString(),
@@ -133,6 +142,7 @@ export function createClientResponse(
       const question = draft.questions.find((q) => q.id === id);
       return { question: question?.question ?? id, answer: mapped[id] };
     }),
+    ...(cleanNote ? { note: cleanNote } : {}),
   };
 }
 

@@ -160,3 +160,40 @@ test("short answer keys map to draft question ids and record a response", async 
   // The short key "1" must not be applied directly; real ids are q1, q2, ...
   assert.equal(remapped, draft);
 });
+
+test("a client note survives the fallback answer link", () => {
+  const decoded = decodeAnswers(
+    encodeAnswers({
+      p: "project_1",
+      a: { "1": "Home" },
+      n: "Please keep the budget low.",
+    })
+  );
+  assert.equal(decoded?.n, "Please keep the budget low.");
+  assert.deepEqual(decoded?.a, { "1": "Home" });
+});
+
+test("long answers plus a note survive the fallback link", () => {
+  const long = "x".repeat(4000);
+  const encoded = encodeAnswers({
+    p: "project_1",
+    a: { "1": long, "2": long },
+    n: long,
+  });
+  const decoded = decodeAnswers(encoded);
+
+  assert.ok(decoded, "the fallback link must still decode");
+  assert.equal(decoded?.n?.length, 4000);
+  assert.equal(decoded?.a["1"].length, 4000);
+  assert.equal(decoded?.a["2"].length, 4000);
+});
+
+test("a note-only reply is recorded without changing the draft", async () => {
+  const result = await runAnalysis("Build a modern website quickly.");
+  const draft = toDraft(result);
+
+  const response = createClientResponse({}, draft, "Please keep the budget low.");
+  assert.equal(response.answers.length, 0);
+  assert.equal(response.note, "Please keep the budget low.");
+  assert.equal(applyClientAnswers(draft, {}), draft);
+});

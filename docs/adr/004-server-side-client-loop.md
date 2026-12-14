@@ -36,6 +36,9 @@ the old self-contained `?q=` link, which old links still use.
 
 - The URL is about 52 characters instead of about 780, and exposes no title,
   request or question text.
+- Clients can add an optional note alongside their answers. It is stored with
+  the response, shown in the freelancer's "Client responses" list and carried
+  by the legacy reply link; it is not merged into the brief itself.
 - The token is a bearer credential: anyone holding the link can read the
   questions and post answers. There is no login, by design for a hackathon
   demo.

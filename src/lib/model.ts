@@ -1,4 +1,4 @@
-import { runAnalysis, unresolvedSummary } from "./analysis";
+import { applyScopeChecks, runAnalysis, unresolvedSummary } from "./analysis";
 import type {
   Ambiguity,
   AnalysisResult,
@@ -207,7 +207,7 @@ export function parseModelResponse(
     });
   }
 
-  return {
+  return applyScopeChecks({
     status: requirements.length > 0 ? "success" : "insufficient_information",
     originalRequest: request,
     requirements,
@@ -215,7 +215,7 @@ export function parseModelResponse(
     brief,
     checklist: base.checklist,
     questions,
-  };
+  });
 }
 
 /** Calls the configured model. Returns null on every failure so rules take over. */

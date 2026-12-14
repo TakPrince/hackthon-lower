@@ -30,7 +30,8 @@ downloads as Markdown.
 - **Client clarification loop** — "Share questions" copies a short opaque link
   with no project text in it. The client answers in one click; the freelancer's
   project page picks the answers up automatically, resolves the questions and
-  confirms linked Unclear requirements.
+  confirms linked Unclear requirements. An optional note field travels with the
+  answers and appears in the freelancer's "Client responses" list.
 - **Versioned briefs** — save a snapshot, compare it with the current draft
   field by field, mark it client-approved, or restore it.
 - **Evidence-backed analysis** — every requirement keeps the exact quote and
@@ -69,7 +70,7 @@ downloads as Markdown.
 | Analysis | Model path in `src/lib/model.ts`, rule engine in `src/lib/analysis.ts`, one shared `AnalysisResult` type |
 | API | `/api/analyze`, `/api/answers` and `/api/share`; input caps and one typed error envelope |
 | Persistence | Projects in browser `localStorage` (`briefready_projects_v2`, v1 migration) with version snapshots; share tokens and client answers in Upstash Redis when configured, process memory otherwise |
-| Tests | Node test runner via `tsx` — 58 tests |
+| Tests | Node test runner via `tsx` — 68 tests |
 | Model config | `NVIDIA_API` key, optional `NVIDIA_MODEL` override; no key needed to use the app |
 | Deploy | Vercel |
 
@@ -131,9 +132,9 @@ and `docs/adr/004-server-side-client-loop.md`.
 | --- | --- |
 | Round 2 requirements met | `docs/round2-acceptance.md` |
 | 10-request corpus, 95% deliverable recall, 100% quote traceability | `docs/round2-corpus.md`, `tests/corpus.test.ts` |
-| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (58), `npm run build` (7 routes) |
+| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (68), `npm run build` (7 routes) |
 | Browser checks | paste → analyze → edit → confirm → copy → download → reload → dashboard → mobile, zero console errors |
-| Round 3 browser smoke | 29/29: model badge, short token link, one-click client send, automatic merge, survival across reload, no client header, version save/compare/approve, legacy link |
+| Round 3 browser smoke | 32/32: model badge, short token link, one-click client send with note, automatic merge, note visible on the dev page and after reload, no client header, version save/compare/approve, legacy link |
 | Screenshots | `docs/screenshots/` |
 
 ## Round 3 improvements delivered
@@ -167,13 +168,27 @@ path):
    field-level before → after list), Approve, and Restore are available in the
    Brief versions section, with an "Client approved" badge on the chosen one.
 
+The three improvements named at Round 3 are all shipped:
+
+1. **Conflict and unknown-scope detection — done.** `applyScopeChecks` in
+   `src/lib/analysis.ts` marks an only-excluded feature as Unclear, adds a
+   "Conflicting scope" item quoting both sides when a feature (or the page
+   count) is stated two incompatible ways, and adds "Unrecognised scope" items
+   for requirement-shaped clauses no rule matched (capped at three). Each new
+   item carries exact offsets, produces a client question, and is applied on
+   both the rule path and the model path, so a model key cannot drop it.
+2. **Client clarification link — done.** Item 2 above: one-click, no account,
+   no reply link, answers plus optional note attached to the right requirements.
+3. **Versioned briefs with diff and approval — done.** Item 3 above: an audit
+   trail of saved versions with a clear "Client approved" record.
+
 ## Testing details
 
-- **58 automated tests** via `npm test`: analyzer, model validator, draft,
+- **68 automated tests** via `npm test`: analyzer, model validator, draft,
   clarification merge, versions, storage, export, and the 10-request corpus.
 - **Corpus:** 10 requests, 95% stated-deliverable recall (20/21), 100% evidence
   traceability — every reported quote is an exact slice of its request.
-- **Browser smoke:** 29/29 checks on the production build with headless
+- **Browser smoke:** 32/32 checks on the production build with headless
   Chromium — analyze with the model badge, short opaque share token, client
   answers sent to the API, automatic merge and resolved question on the dev
   page, survival across a hard reload, no site header on the client page, the
@@ -184,14 +199,11 @@ path):
 
 ## Product roadmap
 
-1. **Contradiction and out-of-vocabulary detection** — flag conflicting claims
-   ("no cart" plus "cart") and phrases the current vocabularies miss; the
-   corpus already contains both cases.
-2. **Shareable reviewed brief** — a read-only client link for the approved
+1. **Shareable reviewed brief** — a read-only client link for the approved
    version, replacing the copy/paste step.
-3. **Server-side workspaces** — optional accounts and shared projects when a
+2. **Server-side workspaces** — optional accounts and shared projects when a
    freelancer works with a team; browser-only storage stays the default.
-4. **DOCX/PDF brief export** — formatted delivery alongside the existing
+3. **DOCX/PDF brief export** — formatted delivery alongside the existing
    Markdown output.
 
 ## Round 1 research promise
@@ -212,7 +224,8 @@ reported in Round 2".
   is sent to NVIDIA's hosted NIM API for extraction, as described above. With
   no key, the app stays deterministic and rule-based and sends nothing to a
   third party. Share tokens store the question list and a short request
-  excerpt server-side for 30 days; project drafts stay in the browser. Round 2
+  excerpt, answers and optional client note server-side for 30 days; project
+  drafts stay in the browser. Round 2
   shipped with the rule engine only; that decision is recorded in
   `docs/adr/001-deterministic-analyzer.md`.
 - **Scaffold.** The Next.js app was started from the standard

@@ -36,6 +36,19 @@ test("responses are isolated between projects", async () => {
   assert.equal((await getResponses(PROJECT)).length, 2);
 });
 
+test("a client note is stored with the response", async () => {
+  const noteProject = `${PROJECT}_note`;
+  const saved = await addResponse(noteProject, {
+    id: "response_note",
+    receivedAt: "2026-12-13T10:10:00.000Z",
+    answers: [],
+    note: "Please keep the budget low.",
+  });
+
+  assert.equal(saved[0].note, "Please keep the budget low.");
+  assert.deepEqual(await getResponses(noteProject), saved);
+});
+
 test("shares are stored under opaque, isolated tokens", async () => {
   const share = {
     p: PROJECT,

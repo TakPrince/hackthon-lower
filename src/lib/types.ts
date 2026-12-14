@@ -114,6 +114,8 @@ export interface ClientResponse {
   id: string;
   receivedAt: string;
   answers: Array<{ question: string; answer: string }>;
+  /** Optional free text the client added alongside the answers. */
+  note?: string;
 }
 
 /** A saved snapshot of an editable brief, with whether the client approved it. */

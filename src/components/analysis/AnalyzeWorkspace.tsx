@@ -81,7 +81,7 @@ function loadInitialState(
       const draft = applyClientAnswers(saved.draft, map);
       updateProjectDraft(saved.id, draft);
 
-      const response = createClientResponse(map, saved.draft);
+      const response = createClientResponse(map, saved.draft, answers.n);
       const responses = [...(saved.responses ?? []), response];
       updateProjectResponses(saved.id, responses);
 
@@ -93,7 +93,10 @@ function loadInitialState(
           draft,
           responses,
         },
-        answerNotice: `${count} client answer${count === 1 ? "" : "s"} applied to this brief.`,
+        answerNotice:
+          count === 0 && answers.n
+            ? "Client note added to this brief."
+            : `${count} client answer${count === 1 ? "" : "s"} applied to this brief.`,
       };
     }
   }

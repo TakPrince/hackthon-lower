@@ -51,6 +51,209 @@ function overlaps(a: Span, b: Span): boolean {
   return a.start < b.end && b.start < a.end;
 }
 
+const NEGATION =
+  /\b(?:no|not|without|never|don'?t|doesn'?t|isn'?t|cannot|can'?t|except)\b/i;
+const SCOPE_VERB =
+  /\b(?:add|include|support|allow|need|require|integrat\w*|must|should|want|let)\b/i;
+
+/**
+ * Flags contradictions and scope the rules did not recognise. Runs on the rule
+ * result and again on the model result, always from the request itself, so a
+ * model key cannot drop these findings.
+ */
+export function applyScopeChecks(result: AnalysisResult): AnalysisResult {
+  const text = result.originalRequest;
+  const requirements = result.requirements.map((item) => ({
+    ...item,
+    evidence: [...item.evidence],
+    impactAreas: [...item.impactAreas],
+  }));
+  const questions = result.questions.map((item) => ({
+    ...item,
+    relatedRequirementIds: [...item.relatedRequirementIds],
+    evidence: [...item.evidence],
+  }));
+  const consumed: Span[] = [
+    ...requirements.flatMap((item) => item.evidence),
+    ...result.ambiguities.map((item) => item.evidence),
+  ];
+  const seen = new Set([
+    ...requirements.map((item) => `${item.title.toLowerCase()}|${item.evidence[0]?.quote ?? ""}`),
+    ...questions.map((item) => item.question.trim().toLowerCase()),
+  ]);
+  let itemCount = 0;
+
+  const ask = (
+    id: string,
+    question: string,
+    rationale: string,
+    spans: Span[]
+  ) => {
+    const key = question.trim().toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    questions.push({
+      id: `qs${questions.length + 1}`,
+      question,
+      priority: "high",
+      rationale,
+      impactAreas: ["scope", "implementation"],
+      relatedRequirementIds: [id],
+      evidence: spans.map((span) => ({
+        quote: span.quote,
+        start: span.start,
+        end: span.end,
+      })),
+    });
+  };
+
+  const add = (
+    title: string,
+    description: string,
+    spans: Span[],
+    question: string,
+    rationale: string
+  ) => {
+    const key = `${title.toLowerCase()}|${spans[0]?.quote ?? ""}`;
+    if (seen.has(key) || seen.has(question.trim().toLowerCase())) return;
+    seen.add(key);
+    itemCount += 1;
+    const id = `scope${itemCount}`;
+    requirements.push({
+      id,
+      kind: "scope",
+      classification: "Unclear",
+      title,
+      description,
+      evidence: spans.map((span) => ({
+        quote: span.quote,
+        start: span.start,
+        end: span.end,
+      })),
+      clarificationNeeded: question,
+      impactAreas: ["scope", "implementation"],
+    });
+    ask(id, question, rationale, spans);
+  };
+
+  /* A feature said to be excluded must not stay Confirmed. */
+  for (const feature of FEATURES) {
+    const spans = findAllSpans(text, feature.pattern);
+    if (spans.length === 0) continue;
+    const negated = spans.map((span) => {
+      const before = text.slice(Math.max(0, span.start - 30), span.start);
+      const boundary = Math.max(
+        before.lastIndexOf("."),
+        before.lastIndexOf(";"),
+        before.lastIndexOf("\n")
+      );
+      return NEGATION.test(boundary < 0 ? before : before.slice(boundary + 1));
+    });
+    const excluded = spans.filter((_, index) => negated[index]);
+    const included = spans.filter((_, index) => !negated[index]);
+    const target = requirements.find(
+      (item) => item.kind === "feature" && item.title === feature.title
+    );
+
+    if (included.length === 0) {
+      const question = `Should ${feature.title.toLowerCase()} be included or left out?`;
+      if (target) {
+        if (target.classification !== "Unclear") {
+          target.classification = "Unclear";
+          target.description = `The request says "${excluded[0].quote}", which appears to exclude this feature.`;
+        }
+        target.clarificationNeeded = question;
+        ask(target.id, question, "The request appears to exclude this feature.", [excluded[0]]);
+      }
+      continue;
+    }
+    if (excluded.length === 0) continue;
+
+    add(
+      `Conflicting scope: ${feature.title}`,
+      `The request both excludes "${excluded[0].quote}" and requires "${included[0].quote}".`,
+      [excluded[0], included[0]],
+      `The request both excludes and requires ${feature.title.toLowerCase()}. Which is correct?`,
+      "Both sides of the contradiction were quoted from the request."
+    );
+  }
+
+  /* Two different page counts cannot both be delivered. */
+  // shortcut: page counts only; add budget/deadline conflicts when requests start quoting two of them.
+  const pageSpans = findAllSpans(text, NUMBER_PAGES);
+  const pageNumbers = new Set(
+    pageSpans.map((span) => span.quote.match(/\d+/)?.[0]).filter((value): value is string => Boolean(value))
+  );
+  if (pageNumbers.size > 1) {
+    add(
+      "Conflicting scope: Pages",
+      `The request mentions ${[...pageNumbers].join(" and ")} pages.`,
+      pageSpans.slice(0, 2),
+      `The request mentions ${[...pageNumbers].join(" and ")} pages. Which is correct?`,
+      "Two different page counts were quoted from the request."
+    );
+  }
+
+  /* Requirement-shaped clauses the rules never matched are work, not noise. */
+  let unrecognised = 0;
+  let cursor = 0;
+  for (const raw of text.split(/[.;\n]/)) {
+    const lead = raw.length - raw.trimStart().length;
+    const clause = raw.trim();
+    const span: Span = {
+      quote: clause,
+      start: cursor + lead,
+      end: cursor + lead + clause.length,
+    };
+    cursor += raw.length + 1;
+    if (unrecognised >= 3) break;
+    if (clause.split(/\s+/).filter(Boolean).length < 4) continue;
+    if (!SCOPE_VERB.test(clause)) continue;
+    if (consumed.some((item) => overlaps(span, item))) continue;
+    add(
+      `Unrecognised scope: ${clause.slice(0, 60)}`,
+      `The request says "${clause}", but no analysis rule recognised this work.`,
+      [span],
+      `Is "${clause}" in scope for this project?`,
+      "This clause was not matched by any existing analysis rule."
+    );
+    consumed.push(span);
+    unrecognised += 1;
+  }
+
+  // The checklist was built before these items existed; keep its scope row honest.
+  const checklist = result.checklist.map((item) => {
+    if (
+      item.title === "Scope and deliverables defined" &&
+      requirements.some(
+        (entry) =>
+          (entry.kind === "feature" ||
+            entry.kind === "pages" ||
+            entry.kind === "scope") &&
+          entry.classification === "Unclear"
+      )
+    ) {
+      return {
+        ...item,
+        status: "needs_confirmation" as const,
+        classification: "Unclear" as const,
+      };
+    }
+    return item;
+  });
+
+  return {
+    ...result,
+    requirements,
+    questions,
+    checklist,
+    brief: {
+      ...result.brief,
+      unresolvedRequirements: unresolvedSummary(requirements),
+    },
+  };
+}
+
 function capitalize(value: string): string {
   if (value.length === 0) return value;
   return value.charAt(0).toUpperCase() + value.slice(1);
@@ -1236,7 +1439,7 @@ export async function runAnalysis(
     Boolean(vagueDeadline)
   );
 
-  return {
+  return applyScopeChecks({
     status: "success",
     // Offsets are computed on the trimmed text; store that same text so every
     // slice(originalRequest, start, end) reproduces its quote.
@@ -1246,5 +1449,5 @@ export async function runAnalysis(
     brief,
     checklist,
     questions,
-  };
+  });
 }

@@ -20,6 +20,7 @@ export function ClientQuestions() {
   );
   const loading = Boolean(token) && !share;
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [note, setNote] = useState("");
   const [stage, setStage] = useState<"answer" | "sending" | "thanks" | "fallback">(
     "answer"
   );
@@ -84,6 +85,7 @@ export function ClientQuestions() {
             question: question.question,
             answer: answers[question.id].trim(),
           })),
+        ...(note.trim() ? { note: note.trim() } : {}),
       };
       const response = await fetch("/api/answers", {
         method: "POST",
@@ -103,6 +105,7 @@ export function ClientQuestions() {
     const url = `${window.location.origin}/analyze?reply=${encodeAnswers({
       p: share.p,
       a: answers,
+      n: note.trim(),
     })}`;
     try {
       await navigator.clipboard.writeText(url);
@@ -119,8 +122,8 @@ export function ClientQuestions() {
         <header className="rounded-xl border border-border bg-card p-5 sm:p-6">
           <h1 className="m-0 text-2xl font-bold tracking-tight">Thanks</h1>
           <p className="m-0 mt-2 text-sm text-muted-foreground">
-            Your answers have been sent to the freelancer and will appear in
-            the project brief.
+            Your answers and any note have been sent to the freelancer and will
+            appear in the project.
           </p>
         </header>
       ) : (
@@ -174,6 +177,23 @@ export function ClientQuestions() {
           </ol>
 
           <section className="rounded-xl border border-border bg-card p-5">
+            <label htmlFor="client-note" className="text-sm font-medium">
+              Anything else the freelancer should know?
+            </label>
+            <Textarea
+              id="client-note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              rows={3}
+              placeholder="Optional note"
+              className="mt-3"
+            />
+            <p className="m-0 mt-2 text-xs text-muted-foreground">
+              Optional — sent together with your answers.
+            </p>
+          </section>
+
+          <section className="rounded-xl border border-border bg-card p-5">
             <p className="m-0 text-sm text-muted-foreground">
               {answered} of {share.q.length} answered
             </p>
@@ -199,7 +219,7 @@ export function ClientQuestions() {
                 <Button
                   variant="primary"
                   onClick={handleSend}
-                  disabled={answered === 0 || stage === "sending"}
+                  disabled={(answered === 0 && !note.trim()) || stage === "sending"}
                 >
                   <Send className="h-4 w-4" aria-hidden="true" />
                   {stage === "sending" ? "Sending…" : "Send answers"}
