@@ -264,19 +264,6 @@ The application was scaffolded from the standard `create-next-app` template. The
 | 4 | Broader scope and contradiction coverage | Improve detection beyond the current rule patterns |
 | 5 | Explicit retention controls for client-answer records | Make server-side data lifecycle predictable and configurable |
 
-## 11. Submission checklist
-
-- [x] Working product URL documented.
-- [x] Public source repository documented.
-- [x] Feature list included.
-- [x] Technical architecture and implementation summary included.
-- [x] Three planned improvements described.
-- [x] Additional Round 3 improvements described.
-- [x] Testing methodology and recorded results included.
-- [x] Product roadmap included.
-- [x] Limitations and data-handling disclosures included.
-- [ ] Team leader submits the final product link, repository link, and PDF through the official submission form before the deadline.
-
 ---
 
 **BriefReady — CodeElite Pune, Round 3**  
