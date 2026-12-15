@@ -1,250 +1,284 @@
-# BriefReady — Round 3 submission
+# BriefReady — Round 3 Product Submission
 
-**Team:** Zuvaprin · **Event:** CodeElite Pune · **Deadline:** Wed 16 Dec 2026, 10:00 AM IST
+**Team:** Zuvaprin  
+**Event:** CodeElite Pune  
+**Submission deadline:** 16 December 2026, 10:00 AM IST  
+**Prepared:** 14 December 2026
 
-## Links
+## 1. Project links
 
-| | |
-| --- | --- |
-| Working app | https://hackthon-lower.vercel.app/ |
-| Source code | https://github.com/TakPrince/hackthon-lower |
-| Round 1 deck | kept outside the public repo (contains personal numbers) |
+| Deliverable | Link |
+|---|---|
+| Working product | https://hackthon-lower.vercel.app/ |
+| Public source repository | https://github.com/TakPrince/hackthon-lower |
+| Product report | `docs/BriefReady_Round3_Product_Submission.pdf` |
 
-Both links open with no sign-in (re-checked 13 December 2026), and the
-repository is public.
+The Round 1 presentation deck is kept outside the public repository because it contains personal contact details.
 
-## What it does
+## 2. Executive summary
 
-Paste a client's exact project request. BriefReady separates what is
-**confirmed**, **unclear**, and **missing**, quotes the original wording for
-every claim, lists the decisions still owed, and assembles a structured brief.
-The brief is editable, the evidence is not, and the reviewed result copies or
-downloads as Markdown.
+BriefReady converts an incomplete client project request into a structured, evidence-backed project brief. It identifies what the client has explicitly stated, what remains ambiguous, and what information is missing. It then produces a draft brief, prioritized clarification questions, and a deliverables checklist.
 
-## Features delivered
+The central design principle is traceability: every extracted requirement that is presented as evidence is linked to an exact quotation and character offsets from the client's original request. Users can edit the generated brief, but cannot alter its source evidence. The product also supports client clarification through a share link and keeps version snapshots for review and approval.
 
-- **Model-assisted extraction** — with `NVIDIA_API` set, the analyzer calls a
-  hosted model first. Every reported quote must be an exact slice of the
-  request; a bad quote is downgraded, and any error or timeout falls back to
-  the rule engine. A badge shows which path produced the brief.
-- **Client clarification loop** — "Share questions" copies a short opaque link
-  with no project text in it. The client answers in one click; the freelancer's
-  project page picks the answers up automatically, resolves the questions and
-  confirms linked Unclear requirements. An optional note field travels with the
-  answers and appears in the freelancer's "Client responses" list.
-- **Versioned briefs** — save a snapshot, compare it with the current draft
-  field by field, mark it client-approved, or restore it.
-- **Evidence-backed analysis** — every requirement keeps the exact quote and
-  character offsets from the request. Editing cannot change the quote.
-- **Three-way classification** — Confirmed, Unclear, Missing, with impact areas
-  (scope, timeline, cost, implementation, security).
-- **Ambiguity detection** — subjective terms such as _modern_, _simple_,
-  _clean_, _better_, _scalable_ become Unclear requirements with a targeted
-  clarification question.
-- **Structured brief** — overview, objectives, confirmed deliverables and
-  requirements, technical constraints, timeline and responsibilities, scope,
-  unresolved items.
-- **Editable brief** — title, every brief field, requirement wording and
-  classification, and question text. Evidence quotes stay read-only.
-- **Editing confirms** — a field that no longer reads "To be confirmed" flips to
-  Confirmed, and the readiness score moves with it.
-- **Deliverables checklist** — seeded from confirmed deliverables; check, add,
-  and remove items.
-- **Readiness score** — one number combining confirmed fields, confirmed
-  requirements, and answered questions.
-- **Edit-aware copy and export** — **Copy brief** and **Download .md** emit the
-  reviewed draft, including the checklist and answered questions.
-- **Reset to generated** — the analyzer output is never mutated, so the original
-  brief is always recoverable.
-- **Recent projects** — result and draft saved in `localStorage` (v2, migrating
-  v1 history), deduplicated by request text, reopenable from the dashboard.
-- **Responsive and accessible** — mobile navigation, labelled inputs, live
-  regions, visible focus, reduced-motion support, plain-text rendering.
+## 3. Problem and solution
 
-## Tech and implementation
+### Problem
 
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js 16 App Router (Turbopack), React 19, TypeScript |
-| Styling | Tailwind CSS 4, small local UI primitives |
-| Analysis | Model path in `src/lib/model.ts`, rule engine in `src/lib/analysis.ts`, one shared `AnalysisResult` type |
-| API | `/api/analyze`, `/api/answers` and `/api/share`; input caps and one typed error envelope |
-| Persistence | Projects in browser `localStorage` (`briefready_projects_v2`, v1 migration) with version snapshots; share tokens and client answers stored server-side |
-| Tests | Node test runner via `tsx` — 71 tests |
-| Model config | `NVIDIA_API` key, optional `NVIDIA_MODEL` override; no key needed to use the app |
-| Deploy | Vercel |
+Freelancers and small teams often receive informal project requests that omit important decisions about scope, deliverables, technology, deadlines, ownership, and acceptance criteria. Starting work from an incomplete request creates avoidable clarification cycles and increases the risk of scope disputes.
 
-Key implementation decisions:
+### Solution
 
-1. **`runAnalysis` is the only swap point.** It returns a single
-   `AnalysisResult`; the API route and UI depend on that type, not on the engine.
-   An LLM can replace the body later without touching the rest of the app.
-2. **Immutable result, mutable draft.** The generated result is never edited.
-   A `BriefDraft` layers user changes on top, so "Reset to generated" is just
-   re-deriving the draft. Storage keeps both.
-3. **Field status is derived, not stored.** A brief field is confirmed when it
-   no longer reads "To be confirmed". That makes editing and confirmation the
-   same act, with no state to fall out of sync.
-4. **Trust boundaries are validated.** Request length and body shape are checked
-   in the API route; stored records are shape-checked on read, and corrupt or
-   unreadable storage falls back to the generated draft instead of crashing.
-5. **The model cannot invent evidence.** `parseModelResponse` locates every
-   reported quote in the original request, drops it and downgrades the claim if
-   it is not found, and merges the rule engine's Missing items so the count
-   matches the report. Any failed call falls back to the rules.
-6. **The client loop sends only what it must.** Round 2 used base64url URL
-   payloads. Round 3 replaced that with an opaque token: the question list is
-   stored server-side for 30 days and the URL carries only 12 random
-   characters. Old `?q=` links still work. Payloads are shape-checked and
-   capped before storage.
-7. **Versions are snapshots, not logs.** Each project stores capped snapshots
-   of the draft, so comparing, approving and restoring cannot change the
-   generated result.
+BriefReady provides a structured review workflow:
 
-Full reasoning is in `docs/adr/001-deterministic-analyzer.md`,
-`docs/adr/002-browser-only-persistence.md`, `docs/adr/003-editable-draft.md`,
-and `docs/adr/004-server-side-client-loop.md`.
+1. Paste the client's request as received.
+2. Analyze it into Confirmed, Unclear, and Missing requirements.
+3. Inspect the evidence quote attached to each extracted requirement.
+4. Review the generated brief, questions, and deliverables checklist.
+5. Edit the brief while preserving the original evidence.
+6. Share clarification questions with the client.
+7. Save, compare, approve, or restore brief versions.
 
-## Changes from the Round 1 plan
+## 4. Complete feature list
 
-1. **Hosted LLM → deterministic rule engine.** Round 1 planned an LLM with
-   structured JSON output. The shipped engine is rule-based: no API key, no
-   request text leaving the machine, identical output for identical input, and
-   quote traceability that cannot drift. The cost is lower recall on unusual
-   phrasing, measured in `docs/round2-corpus.md`. The LLM remains the first
-   Round 3 proposal, behind the existing validator.
-2. **Zod schema → hand-written validation.** The plan named Zod. The API has one
-   small request shape and the storage layer one record shape, so explicit
-   checks cover them without another dependency.
-3. **"Nothing stored" → browser-only history.** Round 1 explicitly ruled out
-   saved history. Without it, a reload destroyed the user's edits and the
-   editable brief had no meaning. History is now `localStorage` only: no
-   account, no backend, no server record. Round 3 adds an optional server
-   record for share tokens and client answers only (see the improvements).
-4. **Two-pane view → single review column.** The planned side-by-side original
-   request and brief did not survive mobile. The request is quoted in full above
-   the brief and every item carries its own evidence, which keeps traceability
-   without a split layout.
+### Request analysis
+- Rule-based analysis works without an API key.
+- Optional hosted-model extraction is available when `NVIDIA_API` is configured.
+- Model output is validated against the original request; unsupported quotations are not accepted as confirmed evidence.
+- Failed, timed-out, or invalid model responses fall back to the deterministic rule engine.
+- Requirements are classified as Confirmed, Unclear, or Missing.
+- Evidence quotes retain exact text and character offsets.
+- Ambiguous terms such as “modern”, “simple”, “clean”, and “scalable” generate clarification questions.
+- Missing decisions are converted into prioritized questions.
+- Scope checks flag excluded features, conflicting feature statements, conflicting page counts, and selected unrecognized scope clauses.
 
-## Evidence
+### Brief review and editing
+- Structured brief covering overview, objectives, deliverables, requirements, technical constraints, timeline/responsibilities, scope, and unresolved items.
+- Editable title, brief fields, requirement wording/classification, and question text.
+- Evidence quotations remain read-only.
+- Editing a field away from “To be confirmed” marks it Confirmed.
+- Readiness score reflects confirmed fields, confirmed requirements, and answered questions.
+- Deliverables checklist supports checking, adding, and removing items.
+- Copy and Markdown download use the reviewed draft.
+- Reset restores the generated draft.
 
-| Claim | Where |
-| --- | --- |
-| Round 2 requirements met | `docs/round2-acceptance.md` |
-| 10-request corpus, 95% deliverable recall, 100% quote traceability | `docs/round2-corpus.md`, `tests/corpus.test.ts` |
-| Automated checks | `npm run typecheck`, `npm run lint`, `npm test` (71), `npm run build` (7 routes) |
-| Browser checks | paste → analyze → edit → confirm → copy → download → reload → dashboard → mobile, zero console errors |
-| Round 3 browser smoke | 32/32: model badge, short token link, one-click client send with note, automatic merge, note visible on the dev page and after reload, no client header, version save/compare/approve, legacy link |
-| Screenshots | `docs/screenshots/` |
+### Client clarification
+- Share Questions creates a short link containing an opaque token rather than embedding the question text in the URL.
+- The client can answer without creating an account.
+- Client answers are submitted through the API and appear in the freelancer's project view.
+- Matching questions are resolved and linked requirements can be confirmed.
+- The client can include an optional note with the answers.
+- The client-facing page is separated from the freelancer dashboard navigation.
+- Legacy self-contained `?q=` links remain supported.
 
-## Round 3 improvements delivered
+### Version management and project history
+- Projects and editable drafts are stored in browser `localStorage`.
+- Existing v1 project records are migrated to the v2 storage format.
+- Users can save version snapshots, compare changes field by field, mark a version as client-approved, and restore a saved version.
+- Version history is capped at 12 snapshots per project.
 
-The three improvements named at Round 2 are complete and verified on the
-production build (set `NVIDIA_API` in the environment to activate the model
-path):
+### Usability and accessibility
+- Responsive layout with a mobile navigation experience.
+- Labelled inputs, visible keyboard focus, live regions, and reduced-motion support.
+- Sample requests provide a quick first-run path.
+- No account is required for the core workflow.
 
-1. **Model-assisted extraction with the rule engine as fallback — done.**
-   `runModelAnalysis` calls the NVIDIA NIM chat API with `NVIDIA_API` set and
-   returns the same `AnalysisResult` type. `parseModelResponse` anchors every
-   quote to the original request, downgrades untraceable claims, merges the
-   rule engine's Missing items, and rebuilds the unresolved text so the report
-   and the counts agree. Any HTTP error, timeout, or bad JSON falls back to the
-   rule engine; the UI badge shows the path used.
-2. **Client clarification loop — done.** The review page shares a 12-character
-   opaque token (`/client?s=…`), not the questions themselves: the payload is
-   stored server-side for 30 days and the URL exposes no title, request, or
-   question text. The client answers on `/client` with no account and clicks a
-   single **Send answers** button; the answers post to `/api/answers`. The freelancer's project page polls that endpoint, adds
-   unseen replies to "Client responses", resolves the matching questions and
-   confirms linked requirements — no reply link to open. The client page renders
-   without the site header and ends on a Thank-you screen, with no route to the
-   freelancer's dashboard. Responses are cached with the project, so a reload
-   keeps them even if the store is restarted. Storage uses Upstash Redis (Vercel
-   Marketplace; either the `KV_*` or `UPSTASH_REDIS_*` variable names).
-3. **Versioned briefs with review and approval — done.** Each saved project
-   stores capped snapshots of the draft. "Save current version", Compare (a
-   field-level before → after list), Approve, and Restore are available in the
-   Brief versions section, with an "Client approved" badge on the chosen one.
+## 5. Round 2 commitments completed in the Round 3 build
 
-The three improvements named at Round 3 are all shipped:
+The following three planned improvements are implemented in the current product:
 
-1. **Conflict and unknown-scope detection — done.** `applyScopeChecks` in
-   `src/lib/analysis.ts` marks an only-excluded feature as Unclear, adds a
-   "Conflicting scope" item quoting both sides when a feature (or the page
-   count) is stated two incompatible ways, and adds "Unrecognised scope" items
-   for requirement-shaped clauses no rule matched (capped at three). Each new
-   item carries exact offsets, produces a client question, and is applied on
-   both the rule path and the model path, so a model key cannot drop it.
-2. **Client clarification link — done.** Item 2 above: one-click, no account,
-   no reply link, answers plus optional note attached to the right requirements.
-3. **Versioned briefs with diff and approval — done.** Item 3 above: an audit
-   trail of saved versions with a clear "Client approved" record.
+1. **Model-assisted extraction with deterministic fallback.** When configured, the NVIDIA NIM model is called first. The validator checks reported quotations against the original request. Unverifiable claims are downgraded or discarded, missing items from the rule engine are retained, and failures return to the deterministic analyzer.
+2. **Client clarification loop.** A freelancer shares a short token link. The client answers the questions in one submission, optionally adds a note, and the freelancer's project view receives the response without requiring the client to open a separate reply link.
+3. **Versioned briefs with comparison and approval.** The user can save snapshots, compare a snapshot with the current draft, mark a version as client-approved, and restore a previous version.
 
-## Testing details
+## 6. Additional Round 3 improvements
 
-- **71 automated tests** via `npm test`: analyzer, model validator, draft,
-  clarification merge, versions, storage, export, and the 10-request corpus.
-- **Corpus:** 10 requests, 95% stated-deliverable recall (20/21), 100% evidence
-  traceability — every reported quote is an exact slice of its request.
-- **Browser smoke:** 32/32 checks on the production build with headless
-  Chromium — analyze with the model badge, short opaque share token, client
-  answers sent to the API, automatic merge and resolved question on the dev
-  page, survival across a hard reload, no site header on the client page, the
-  legacy self-contained link still rendering, version save/compare/approve,
-  and dashboard, zero console errors.
-- **Types, lint, build:** `npm run typecheck`, `npm run lint` and
-  `npm run build` are clean; the build emits seven routes.
+- **Conflict and scope-gap detection:** scope checks identify a feature described as both excluded and required, incompatible page counts, excluded features, and selected requirement-shaped clauses not recognized by the main rules.
+- **Client note support:** clients can send an optional note alongside their answers; the note appears in the freelancer's response list.
+- **Improved client isolation:** the client response page does not expose the freelancer dashboard navigation.
+- **Storage and API hardening:** request bodies and payload shapes are validated; API errors use a shared response format; share tokens are validated before lookup.
+- **Legacy compatibility:** older self-contained clarification links continue to be readable.
 
-## Product roadmap
+## 7. Technical architecture
 
-1. **Shareable reviewed brief** — a read-only client link for the approved
-   version, replacing the copy/paste step.
-2. **Server-side workspaces** — optional accounts and shared projects when a
-   freelancer works with a team; browser-only storage stays the default.
-3. **DOCX/PDF brief export** — formatted delivery alongside the existing
-   Markdown output.
+### Technology stack
 
-## Round 1 research promise
+| Area | Implementation |
+|---|---|
+| Framework | Next.js 16 App Router |
+| UI | React 19, Tailwind CSS 4 |
+| Language | TypeScript |
+| Model integration | NVIDIA NIM chat-completions API, optional |
+| Deterministic analysis | `src/lib/analysis.ts` |
+| Model validation | `src/lib/model.ts` |
+| API routes | `/api/analyze`, `/api/share`, `/api/answers` |
+| Browser persistence | `localStorage`, versioned project records |
+| Shared server storage | Upstash Redis when configured |
+| Tests | Node test runner through `tsx` |
+| Deployment | Vercel |
 
-Round 1 promised "10 sample requests and 5 freelancer or small-team interviews,
-reported in Round 2".
+### Request and data flow
 
-- **10 sample requests: delivered.** The corpus is executable and asserted on
-  every test run (`docs/round2-corpus.md`). It found a real recall gap, which
-  was fixed before submission.
-- **5 interviews: not run.** The build window did not allow recruiting and
-  scheduling five freelancers. No interview results are claimed; this is
-  disclosed as a scope change.
+1. The browser submits the client's request to `POST /api/analyze`.
+2. The analysis adapter attempts model-assisted extraction when `NVIDIA_API` is configured.
+3. The model validator checks the output and anchors evidence quotations to the source request. If the model path fails, the rule engine supplies the result.
+4. The UI displays the generated result and creates an editable draft without mutating the original analysis.
+5. The browser stores project history and draft versions in `localStorage`.
+6. When questions are shared, `/api/share` stores the validated question payload and returns an opaque token.
+7. The client submits answers and an optional note to `/api/answers`; the freelancer's project view retrieves the responses.
 
-## Disclosures
+### Architecture diagram
 
-- **Model path (added in Round 3).** When `NVIDIA_API` is set, the request text
-  is sent to NVIDIA's hosted NIM API for extraction, as described above. With
-  no key, the app stays deterministic and rule-based and sends nothing to a
-  third party. Share tokens store the question list and a short request
-  excerpt, answers and optional client note server-side for 30 days; project
-  drafts stay in the browser. Round 2
-  shipped with the rule engine only; that decision is recorded in
-  `docs/adr/001-deterministic-analyzer.md`.
-- **Scaffold.** The Next.js app was started from the standard
-  `create-next-app` template and uses the framework's documented libraries. The
-  analyzer, editing model, storage layer, interface, and tests were written
-  during the event; no pre-existing product code was reused.
-- **AI coding assistants** (OpenCode) were used for implementation, refactoring,
-  and review. Their output was verified with the project's tests, type check,
-  lint, and browser checks.
-- **Event window.** Product work was done inside the event windows: Round 2
-  (7–10 December 2026) and Round 3 (12–16 December 2026).
+```text
+Client request
+     |
+     v
+POST /api/analyze
+     |
+     v
+Analysis adapter
+     |
+     +---- NVIDIA NIM (optional)
+     |          |
+     |          v
+     |    Quote / schema validator
+     |          |
+     |          +---- invalid or failed ----+
+     |                                      |
+     +---- Deterministic rule engine <------+
+                    |
+                    v
+       AnalysisResult + evidence
+                    |
+                    v
+         Editable BriefDraft
+            |           |
+            v           v
+      localStorage   Share questions
+                         |
+                         v
+                    /api/share
+                         |
+                         v
+                    Opaque token
+                         |
+                         v
+                   Client page
+                         |
+                         v
+                    /api/answers
+                         |
+                         v
+                 Client responses
+```
 
-## Before submitting
+### Key implementation decisions
 
-- [x] Deploy to Vercel and use the live app URL.
-- [x] Make the GitHub repository public.
-- [x] Open both links with no session.
-- [x] Set `NVIDIA_API` on Vercel to activate the Round 3 model path.
-- [ ] Re-check paste → analyze → share → answer → copy on the deployed URL.
-- [ ] Update the PDF deck (not covered here).
-- [ ] Commit and push this document.
-- [ ] Redeploy with the committed changes and confirm the short link and
-      automatic answer merge on the live URL.
-- [ ] Team leader submits once — one entry for the whole team.
+- **One analysis contract:** model and rule paths return the shared `AnalysisResult` shape, so the UI does not depend on which engine ran.
+- **Evidence validation:** model quotations must be found in the original request; unsupported claims cannot remain Confirmed.
+- **Immutable generated result:** user edits live in a separate `BriefDraft`, allowing reset to the generated state.
+- **Derived confirmation state:** a brief field is considered confirmed when it no longer contains the “To be confirmed” placeholder.
+- **Separated persistence:** project drafts and version snapshots remain in browser storage; share payloads and client answers are server-side when Redis is configured.
+
+## 8. Testing and verification evidence
+
+### Automated tests
+
+The current submission record reports **71 automated tests** run through `npm test`. The test suite covers:
+- deterministic analysis and scope checks;
+- model response parsing and evidence validation;
+- draft editing and readiness calculations;
+- client question sharing and answer merging;
+- version creation, comparison, approval, and restoration;
+- browser storage and migration;
+- Markdown export;
+- a ten-request analysis corpus.
+
+### Corpus results
+
+The documented ten-request corpus reports:
+- **95% stated-deliverable recall:** 20 of 21 explicitly named deliverables found;
+- **100% quote traceability:** every evidence quote matches the original request at its recorded offsets.
+
+The corpus is executable through `tests/corpus.test.ts`.
+
+### Other recorded checks
+
+The project submission notes record:
+- TypeScript check: clean;
+- ESLint: clean;
+- production build: seven routes;
+- browser smoke flow: 32/32 checks passed, including model badge, share token, client answer submission, automatic response merge, and version review.
+
+These are project-maintained verification records. They are not represented here as a fresh independent execution by the report author. The Round 2 acceptance document separately preserves the historical Round 2 result of 58/58 tests; the current suite count is 71.
+
+### Reproduction commands
+
+```bash
+npm install
+npm run check
+npm run build
+npm run start
+```
+
+`npm run check` runs type checking, linting, and automated tests.
+
+## 9. Data handling, limitations, and disclosures
+
+### Data handling
+
+- Project drafts, analysis results, and version snapshots are stored in the user's browser `localStorage`; there is no user account.
+- When `NVIDIA_API` is configured, the original request text is sent to NVIDIA's hosted NIM API for extraction. Without the key, the deterministic rule engine runs and the request is not sent to that model provider.
+- Share-question payloads are stored server-side and have a 30-day expiry when Redis is configured.
+- Client-answer records are stored server-side when Redis is configured. The current Redis write does not set a matching expiry for answer records; therefore, this submission does **not** claim that answer records are automatically deleted after 30 days.
+- If Redis credentials are absent, the share and answer stores use process-local memory. This fallback is suitable for local demonstration, not reliable shared production persistence.
+- Share tokens are bearer links: anyone who receives a valid link can view the associated questions and submit answers. The product does not implement user authentication.
+
+### Product limitations
+
+- The deterministic analyzer uses defined patterns and vocabularies; unusual phrasing may be missed.
+- Scope checks cover selected contradiction and unrecognized-scope patterns, not arbitrary natural-language reasoning.
+- The product does not yet provide accounts, team workspaces, or server-side project history.
+- Requirements cannot currently be freely added or reordered in the review interface.
+- The product produces a planning brief; it does not estimate a binding project price or replace a signed statement of work.
+
+### Research disclosure
+
+The project includes an executable ten-request corpus. Five planned freelancer/small-team interviews were not conducted during the build window. No interview findings or user-research conclusions are claimed.
+
+### AI tooling disclosure
+
+OpenCode and AI coding assistants were used during implementation, refactoring, and review. Their output was checked against the repository's automated tests, type checks, linting, and recorded browser verification.
+
+### Starting point
+
+The application was scaffolded from the standard `create-next-app` template. The analyzer, editing model, persistence logic, application workflow, and project-specific tests were implemented for this project.
+
+## 10. Product roadmap
+
+| Priority | Planned development | Intended value |
+|---|---|---|
+| 1 | Read-only client link for an approved brief | Let clients review the final brief without copying it into another tool |
+| 2 | Optional server-side workspaces and accounts | Support freelancers working with teams while retaining browser-only mode as the default |
+| 3 | PDF and DOCX export from the product | Provide formatted deliverables in addition to Markdown |
+| 4 | Broader scope and contradiction coverage | Improve detection beyond the current rule patterns |
+| 5 | Explicit retention controls for client-answer records | Make server-side data lifecycle predictable and configurable |
+
+## 11. Submission checklist
+
+- [x] Working product URL documented.
+- [x] Public source repository documented.
+- [x] Feature list included.
+- [x] Technical architecture and implementation summary included.
+- [x] Three planned improvements described.
+- [x] Additional Round 3 improvements described.
+- [x] Testing methodology and recorded results included.
+- [x] Product roadmap included.
+- [x] Limitations and data-handling disclosures included.
+- [ ] Team leader submits the final product link, repository link, and PDF through the official submission form before the deadline.
+
+---
+
+**BriefReady — CodeElite Pune, Round 3**  
+**Team:** Zuvaprin  
+**Source repository:** https://github.com/TakPrince/hackthon-lower
